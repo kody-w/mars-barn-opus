@@ -174,6 +174,24 @@ test.describe('Viewer', () => {
     await expect(page.locator('#left-panel')).toBeHidden();
   });
 
+  test('surface kits share buffers across axles and keep failed upgrades visible', async ({page}) => {
+    let requests=0;
+    page.on('request',r=>{if(r.url().endsWith('/survey-rover.glb'))requests++});
+    await page.route('**/processor.glb',route=>route.abort());
+    await page.goto('/viewer.html?base');
+    await page.click('#drone-view');
+    await page.waitForFunction(()=>groundRobots[0]?.mesh.userData.model&&groundCrew[0]?.mesh.userData.model);
+    expect(await page.evaluate(()=>{
+      const {wheels,light}=groundRobots[0];
+      const buffers=wheels.map(w=>w.children.find(c=>c.isGroup).children[0].geometry);
+      const plant=groundScene.getObjectByName('system:isru');
+      return [buffers.length,new Set(buffers).size,light.visible,
+        groundCrew[0].legs.every(l=>l.children.some(c=>c.isGroup&&c.visible)),
+        !plant.userData.model&&plant.children.some(c=>c.isGroup&&c.visible&&c.children.length>0)];
+    })).toEqual([6,1,true,true,true]);
+    expect(requests).toBe(1);
+  });
+
   test('surface tour preserves the world, camera input and construction timeline', async ({page}) => {
     test.setTimeout(90000);
     const errors = [];

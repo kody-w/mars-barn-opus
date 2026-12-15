@@ -7,7 +7,9 @@ function createSurface(T,scene,camera,renderer){
   const on=(element,event,action)=>element.addEventListener(event,action,{signal:abort.signal});
   const lunar=activeMission==='lunar';
   const sites=[],robots=[],crewFigures=[],panels=[],plants=[],doors=[],masts=[],impacts=[];
-  const white=0xe4ded1,steel=0x616b71,black=0x222c34,rust=0xd95821,gold=0xe9a735;
+  const detailMaterials=new Set(),requests=new Map(),upgrades=[];
+  const white=0xdcdedb,steel=0x62717c,black=0x202b36,rust=0xd75227,gold=0xe5a13b;
+  const graphite=0x39434c,alloy=0x9ca6ac,seal=0x101820;
   const paints=new Map();
   function paint(color){
     if(typeof color!=='number')return color;
@@ -18,7 +20,8 @@ function createSurface(T,scene,camera,renderer){
   }
   const lamp=new T.MeshBasicMaterial({color:0xffe2a3});
   const warning=new T.MeshBasicMaterial({color:0xff4828});
-  const glass=new T.MeshStandardMaterial({color:0x89c6d9,transparent:true,opacity:.27,roughness:.12,depthWrite:false});
+  const glass=new T.MeshStandardMaterial({color:0x558da5,transparent:true,opacity:.48,roughness:.16,metalness:.58,depthWrite:false});
+  const lens=new T.MeshStandardMaterial({color:0x315371,metalness:.84,roughness:.14});
   const cells=new T.MeshStandardMaterial({color:0x1b3559,roughness:.26,metalness:.36});
   const cube=new T.BoxGeometry(),round=new T.CylinderGeometry(1,1,1,24);
   const ball=new T.SphereGeometry(1,16,10);
@@ -38,6 +41,30 @@ function createSurface(T,scene,camera,renderer){
   const box=(p,c,x,y,z,w,h,d)=>part(p,cube,c,x,y,z,w,h,d);
   const cylinder=(p,c,x,y,z,r,h)=>part(p,round,c,x,y,z,r,h,r);
   const sphere=(p,c,x,y,z,r)=>part(p,ball,c,x,y,z,r,r,r);
+  const oval=(p,c,x,y,z,w,h,d)=>part(p,ball,c,x,y,z,w,h,d);
+  const rim=new T.TorusGeometry(1,.085,6,32);
+  const ring=(p,c,x,y,z,r)=>part(p,rim,c,x,y,z,r,r,r);
+  // Rounded equipment cases have a constant edge radius, even on long, thin panels.
+  const cases=new Map();
+  function casing(p,c,x,y,z,w,h,d,r){
+    const key=[w,h,d,r].join('/');
+    if(!cases.has(key)){
+      const g=new T.BoxGeometry(w,h,d,3,3,3);
+      const pos=g.attributes.position,norm=g.attributes.normal;
+      const edge=vec(w/2-r,h/2-r,d/2-r);
+      for(let i=0;i<pos.count;i++){
+        const v=vec().fromBufferAttribute(pos,i);
+        const core=vec(Math.sign(v.x)*edge.x,Math.sign(v.y)*edge.y,Math.sign(v.z)*edge.z);
+        const n=vec(Math.abs(v.x)>w*.4?Math.sign(v.x):0,Math.abs(v.y)>h*.4?Math.sign(v.y):0,
+          Math.abs(v.z)>d*.4?Math.sign(v.z):0).normalize();
+        core.addScaledVector(n,r);
+        pos.setXYZ(i,core.x,core.y,core.z);
+        norm.setXYZ(i,n.x,n.y,n.z);
+      }
+      cases.set(key,g);
+    }
+    return part(p,cases.get(key),c,x,y,z,1,1,1);
+  }
   function beam(p,c,a,b,width){
     const delta=vec(...b).sub(vec(...a)),mid=vec(...a).addScaledVector(delta,.5);
     const piece=box(p,c,...mid.toArray(),width,delta.length(),width);
@@ -69,6 +96,59 @@ function createSurface(T,scene,camera,renderer){
     map.colorSpace=T.SRGBColorSpace;
     map.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
     return map;
+  }
+  // Reflections carry the warm ground, cool horizon and sun across curved surfaces.
+  const environment=texture(512,(ctx,n)=>{
+    const sky=ctx.createLinearGradient(0,0,0,n);
+    for(const [stop,tone] of [[0,'#47678a'],[.38,'#a0becb'],[.48,'#fff2de'],[.501,'#382d31'],[.58,'#784a32'],[1,'#40231c']]){
+      sky.addColorStop(stop,tone);
+    }
+    ctx.fillStyle=sky;ctx.fillRect(0,0,n,n);
+    ctx.fillStyle='#fff';ctx.fillRect(110,72,94,140);ctx.fillRect(385,86,25,102);
+    ctx.fillStyle='#2f3034';
+    for(let i=0;i<22;i++)ctx.fillRect(i*25,244-13*Math.sin(i*8),20,26);
+  });
+  environment.mapping=T.EquirectangularReflectionMapping;
+  scene.environment=environment;
+  const occlusion=new T.MeshBasicMaterial({transparent:true,depthWrite:false,map:texture(128,(ctx,n)=>{
+    const shadow=ctx.createRadialGradient(64,64,2,64,64,64);
+    shadow.addColorStop(0,'#160c0aee');shadow.addColorStop(.58,'#180e0ba0');shadow.addColorStop(1,'#1b0d0900');
+    ctx.fillStyle=shadow;ctx.fillRect(0,0,n,n);
+  })});
+  const plane=new T.PlaneGeometry();
+  function contact(p,x,z,w,d){
+    const patch=part(p,plane,occlusion,x,.044,z,w,d,1);
+    patch.rotation.x=-pi/2;patch.castShadow=false;patch.raycast=()=>{};
+  }
+  // Bake rigid multi-colour assemblies once. Each joint still has its own transform.
+  const baked=new Map();
+  const finish=new T.MeshStandardMaterial({vertexColors:true,metalness:.27,roughness:.55});
+  function hardware(parent,key,build){
+    if(!baked.has(key)){
+      const kit=new T.Group(),positions=[],normals=[],colors=[],indices=[];
+      build(kit);
+      kit.updateMatrixWorld(true);
+      kit.traverse(m=>{
+        if(!m.isMesh)return;
+        const {position,normal}=m.geometry.attributes;
+        const base=positions.length/3,nm=new T.Matrix3().getNormalMatrix(m.matrixWorld);
+        const v=vec();
+        for(let i=0;i<position.count;i++){
+          v.fromBufferAttribute(position,i).applyMatrix4(m.matrixWorld).toArray(positions,positions.length);
+          v.fromBufferAttribute(normal,i).applyNormalMatrix(nm).toArray(normals,normals.length);
+          m.material.color.toArray(colors,colors.length);
+        }
+        const index=m.geometry.index;
+        for(let i=0;i<(index?index.count:position.count);i++)indices.push(base+(index?index.getX(i):i));
+      });
+      const geo=new T.BufferGeometry();
+      for(const [name,data] of [['position',positions],['normal',normals],['color',colors]]){
+        geo.setAttribute(name,new T.Float32BufferAttribute(data,3));
+      }
+      geo.setIndex(indices);
+      baked.set(key,geo);
+    }
+    return part(parent,baked.get(key),finish,0,0,0,1,1,1);
   }
   function stencil(parent,text,x,y,z,width){
     const map=texture(256,(ctx,n)=>{
@@ -219,11 +299,13 @@ function createSurface(T,scene,camera,renderer){
     if(lunar){u.zenith.value.set(0);u.horizon.value.set(0)}
     scene.fog.color.copy(u.horizon.value);
     scene.fog.density=lunar?.0004:storm?.034:Math.min(.0039, .58/distance);
-    fill.intensity=1.1+day*.44;
+    fill.intensity=.52+day*.24;
+    const reflection=.13+day*.66;
+    for(const m of [finish,glass,lens,cells,...paints.values(),...detailMaterials])m.envMapIntensity=reflection;
     fill.color.set(0x94b6fc).lerp(new T.Color(0xffeddb),day);
     sun.intensity=day*(storm?.72:3.15);
     sun.color.set(0xff945e).lerp(new T.Color(0xffeedc),day);
-    renderer.toneMappingExposure=.98;
+    renderer.toneMappingExposure=.94;
     stars.material.opacity=lunar?1:1-day;
     stars.visible=stars.material.opacity>.01;
     moons.forEach((moon,i)=>moon.position.set((i?155:-80)+Math.sin(hour*.15)*65,55+i*30,-340));
@@ -263,6 +345,7 @@ function createSurface(T,scene,camera,renderer){
   }
   function habitat(root){
     root.name='system:habitat';
+    const shellKit=group(root);
     cylinder(root,black,0,.27,0,5.6,.54);
     cylinder(root,white,0,.77,0,5.25,.52);
     cylinder(root,rust,0,1,0,5.28,.14);
@@ -295,17 +378,31 @@ function createSurface(T,scene,camera,renderer){
         box(root,black,s*2.8,1.9,i,1,.55,.8);
         box(root,lamp,s*2.8,1.92,i,1.03,.38,.66);
       }
-      box(root,steel,s*1.31,1.55,5.6,.3,3.1,2.6);
-      box(root,rust,s*1.31,1.64,6.95,.31,2.96,.16);
-      doors.push(box(root,black,s*.59,1.35,6.9,1.16,2.65,.14));
-      for(let i=0;i<4;i++)box(root,white,s*.82,.08*i+.05,7.9-i*.3,1.55,.13,.32);
+      box(shellKit,steel,s*1.31,1.55,5.6,.3,3.1,2.6);
+      box(shellKit,rust,s*1.31,1.64,6.95,.31,2.96,.16);
+      const door=group(root,s*.7,1.61,6.96);
+      doors.push(door);
+      hardware(door,'hatch'+s,p=>{
+        casing(p,seal,0,0,0,1.4,2.91,.17,.07);
+        casing(p,steel,0,0,.095,1.31,2.78,.083,.04);
+        casing(p,white,0,.49,.15,1.16,1.44,.064,.03);
+        casing(p,graphite,0,-.72,.15,1.16,.86,.067,.03);
+        ring(p,alloy,0,.52,.213,.354);
+        for(let j=0;j<6;j++)box(p,steel,0,-.99+j*.1,.2,.92,.04,.032);
+        box(p,gold,-s*.47,-.09,.2,.07,.37,.065);
+      });
+      oval(door,lens,0,.52,.197,.327,.327,.064);
+      for(let i=0;i<4;i++)box(shellKit,white,s*.82,.08*i+.05,7.9-i*.3,1.55,.13,.32);
     }
-    box(root,white,0,3,5.7,3.12,.55,2.8);
-    box(root,black,0,3,7.12,2.7,.49,.07);
-    stencil(root,'HAB 01',0,3,7.17,1.94);
-    box(root,lamp,0,2.68,7.07,2.3,.065,.08);
+    box(shellKit,white,0,3.2,5.7,3.12,.55,2.8);
+    box(shellKit,black,0,3.34,7.14,2.7,.49,.2);
+    stencil(root,'HAB 01',0,3.42,7.4,1.76);
+    box(root,lamp,0,3.06,7.29,1.69,.045,.08);
+    batch(shellKit);
+    upgrades.push({name:'airlock',root,bind:{body:[root]},fallback:[shellKit],range:65,details:[]});
     batch(root);
   }
+  const leafShape=new T.OctahedronGeometry(1,1);
   function garden(root,built){
     box(root,black,0,.24,0,7,.48,10);
     box(root,glass,0,2.1,0,6.94,3.5,9.95);
@@ -323,7 +420,17 @@ function createSurface(T,scene,camera,renderer){
       box(root,white,side*3.5,3.9,0,.2,.25,10);
       for(const n of [1,2.4]){
         box(root,steel,n*side,.62,0,1,.24,9);
-        for(let i=0;i<16;i++)sphere(crop,i%2?0x739e34:0x426d24,n*side,.28,i*.56-4.2,.42);
+        for(const s of [-1,1])box(root,alloy,n*side+s*.47,.78,0,.055,.21,9);
+        for(let i=0;i<16;i++){
+          const x=n*side,z=i*.56-4.2;
+          cylinder(crop,0x526c24,x,.27,z,.022,.54);
+          for(let j=0;j<7;j++){
+            const a=i*1.9+j*2.4+n;
+            const leaf=part(crop,leafShape,[0x80a532,0x477722,0xa6ba45][j%3],
+              x+.14*Math.cos(a),.18+j*.065,z-.14*Math.sin(a),.265,.042,.126);
+            leaf.rotation.set(0,a,.34+j*.093,'YXZ');
+          }
+        }
       }
     }
     box(root,white,0,5.15,0,.26,.22,10.3);
@@ -348,6 +455,8 @@ function createSurface(T,scene,camera,renderer){
     batch(root);
   }
   function processor(root){
+    const mount=root;
+    root=group(mount);
     box(root,steel,0,.24,0,7,.5,7);
     for(const s of [-1,1]){
       const x=1.84*s;
@@ -355,13 +464,14 @@ function createSurface(T,scene,camera,renderer){
       sphere(root,white,x,4.55,-.4,1.33);
       for(const y of [.83,3.83,4.35])cylinder(root,y===3.83?rust:steel,x,y,-.4,1.37,.2);
       cylinder(root,gold,x,3.46,1.28,.115,5.9);
-      box(root,black,x,1.96,1.02,1.5,.68,.14);
-      stencil(root,s===1?'O2':'H2O',x,1.96,1.1,1.28);
+      box(root,black,x,3.01,.97,1.5,.68,.14);
+      stencil(mount,s===1?'O2':'H2O',x,3.01,1.06,1.28);
       box(root,white,x,1.24,2.62,2.45,1.56,1.22);
       for(let j=0;j<6;j++)box(root,black,x,.85+j*.16,3.25,1.84,.065,.05);
     }
     box(root,gold,0,6.4,1.28,3.92,.23,.23);
-    root.userData.status=box(root,lamp,0,2.84,1.96,.68,.3,.3);
+    mount.userData.status=box(mount,lamp,0,2.84,1.52,.58,.14,.23);
+    upgrades.push({name:'processor',root:mount,bind:{body:[mount]},fallback:[root],range:65,details:[]});
     batch(root);
   }
   function tower(root){
@@ -588,6 +698,67 @@ function createSurface(T,scene,camera,renderer){
       if(output.textContent!==text)output.textContent=text;
     }
   }
+  const raw='https://raw.githubusercontent.com/kody-w/mars-barn-opus/8a1e88f26248484c8a8eecb672d02705d4afe720/docs/models/';
+  async function fetchModel(name){
+    const options={signal:abort.signal};
+    if(location.protocol!=='file:'){
+      const local=await fetch(`models/${name}.glb`,options).catch(()=>null);
+      if(local?.ok)return local;
+    }
+    return fetch(`${raw}${name}.glb`,options);
+  }
+  async function loadModel(name){
+    const [{GLTFLoader},response]=await Promise.all([
+      import('https://esm.sh/three@0.160.0/examples/jsm/loaders/GLTFLoader.js'),
+      fetchModel(name)
+    ]);
+    if(!response.ok)throw new Error(`${name}: ${response.status}`);
+    const asset=await new GLTFLoader().parseAsync(await response.arrayBuffer(),'');
+    const joints=new Map();
+    asset.scene.traverse(m=>{
+      if(!m.isMesh)return;
+      const joint=m.name.split('_')[0];
+      if(!joints.has(joint))joints.set(joint,[]);
+      // Rebind to the viewer's own Three instance; share buffers between copies.
+      const material=new T.MeshStandardMaterial().copy(m.material);
+      const mesh=new T.Mesh(new T.BufferGeometry().copy(m.geometry),material);
+      mesh.castShadow=mesh.receiveShadow=true;
+      mesh.material.envMapIntensity=.76;
+      detailMaterials.add(mesh.material);
+      joints.get(joint).push(mesh);
+    });
+    return joints;
+  }
+  function streamDetails(){
+    for(const item of upgrades){
+      const {name,root,bind}=item;
+      const close=camera.position.distanceTo(root.position)<item.range;
+      if(close&&!item.started){
+        item.started=true;
+        if(!requests.has(name))requests.set(name,loadModel(name));
+        requests.get(name).then(joints=>{
+          if(abort.signal.aborted)return;
+          if(!Object.keys(bind).every(key=>joints.has(key)))throw new Error(`Incomplete ${name}`);
+          for(const [key,pivots] of Object.entries(bind)){
+            const meshes=joints.get(key);
+            for(const pivot of pivots){
+              const detail=group(pivot);
+              for(const mesh of meshes)detail.add(mesh.clone());
+              item.details.push(detail);
+            }
+          }
+          for(const mesh of item.fallback)mesh.visible=false;
+          root.userData.model=name;
+        }).catch(error=>{
+          if(!abort.signal.aborted)console.warn('Using local geometry:',error.message);
+        });
+      }
+      if(item.details.length){
+        for(const group of item.details)group.visible=close;
+        for(const mesh of item.fallback)mesh.visible=!close;
+      }
+    }
+  }
   function actor(member,index){
     const robot=isRobotCrewMember(member);
     const mesh=group(scene,(index%5)*1.65-3,0,9+Math.floor(index/5)*2);
@@ -625,7 +796,11 @@ function createSurface(T,scene,camera,renderer){
       }
       box(arms[1],gold,0,-.71,0,.16,.21,.38);
     }
-    const light=sphere(mesh,lamp,0,robot?1.74:1.88,robot?.68:.13,.06);
+    const bind=robot?{body:[mesh],wheel:wheels}:{body:[mesh],leg0:[legs[0]],leg1:[legs[1]],arm0:[arms[0]],arm1:[arms[1]]};
+    const fallback=Object.values(bind).flat().flatMap(p=>p.children.filter(c=>c.isMesh));
+    upgrades.push({name:robot?'survey-rover':'eva-suit',root:mesh,bind,fallback,range:26,details:[]});
+    contact(mesh,0,0,robot?2.9:1.04,robot?3.2:1.2);
+    const light=sphere(mesh,lamp,0,robot?1.74:1.92,robot?.67:.15,.029);
     light.material=lamp.clone();
     const agent={mesh,member,crewName:member.name,light,robot,index,legs,arms,wheels,route:[],job:'Arrival',steps:0};
     if(robot)robots.push(agent);else crewFigures.push(agent);
@@ -884,12 +1059,13 @@ function createSurface(T,scene,camera,renderer){
     sky.position.copy(camera.position);
     for(const a of actors)move(a,reduced?0:dt);
     const nearby=currentZoom==='crew'&&Math.hypot(fpsPlayer.x,fpsPlayer.z-6.9)<3;
-    doors.forEach((door,i)=>door.position.x=(i?1:-1)*(nearby?1.69:.59));
+    doors.forEach((door,i)=>door.position.x=T.MathUtils.damp(door.position.x,(i?1:-1)*(nearby?1.89:.7),7,dt));
     for(const {crop,built} of plants)crop.scale.y=clamp(.25+((state.sol-built+15)%40)/19,.12,1.8)*state.g_eff;
     works.userData.status.material=state.i_eff<.65?warning:lamp;
     for(const mast of masts)mast.rotation.y=state.power>PCRIT?.5:0;
     if(time-lastHud>.2){
       lastHud=time;
+      streamDetails();
       renderMap();
       if(selected&&!info.hidden)info.querySelector('p').textContent=selected.detail();
     }
@@ -897,7 +1073,7 @@ function createSurface(T,scene,camera,renderer){
   }
   function dispose(){
     abort.abort();resize.disconnect();select(null);
-    const resources=new Set();
+    const resources=new Set([environment,...cases.values(),...paints.values()]);
     scene.traverse(obj=>{
       if(obj.geometry)resources.add(obj.geometry);
       if(obj.isInstancedMesh)resources.add(obj);
