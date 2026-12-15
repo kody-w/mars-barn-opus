@@ -174,6 +174,107 @@ test.describe('Viewer', () => {
     await expect(page.locator('#left-panel')).toBeHidden();
   });
 
+  test('surface tour preserves the world, camera input and construction timeline', async ({page}) => {
+    test.setTimeout(90000);
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.setViewportSize({width:1024,height:700});
+    await page.goto('/viewer.html?base');
+    await page.waitForFunction(()=>surface && groundRenderer.info.render.frame>1);
+    const before = await page.evaluate(()=>({
+      id:groundScene.uuid, eye:groundCamera.position.toArray(), running, sol:state.sol
+    }));
+    expect(before.running).toBe(false);
+    await page.mouse.move(500,400);
+    await page.mouse.down();
+    await page.mouse.move(630,370);
+    await page.mouse.up();
+    await page.waitForFunction(x=>Math.abs(groundCamera.position.x-x)>1,before.eye[0]);
+    await page.locator('#site-picker').selectOption('2');
+    await expect(page.locator('#site-info')).toContainText('Oxygen & water');
+    await page.getByRole('button',{name:'Go there'}).click();
+    await expect(page.locator('#fps-crosshair')).toBeVisible();
+    await page.locator('#home-view').click();
+    await page.evaluate(()=>{
+      state.sol=31;
+      state.modules.push({type:'greenhouse_dome',built:28});
+      state.surfaceImpacts=[23];
+    });
+    await page.locator('#history-view').click();
+    await expect(page.locator('#history-strip output')).toContainText('1 extensions · 1 impacts');
+    await page.locator('#site-sol').press('Home');
+    await expect(page.locator('#history-strip output')).toContainText('0 extensions · 0 impacts');
+    expect(await page.evaluate(()=>state.sol)).toBe(31);
+    await page.locator('#history-view').click();
+    await page.getByRole('button',{name:'Orbit ↑'}).click();
+    await expect(page.locator('#ground-view')).toBeHidden();
+    await page.locator('#z-base').click();
+    await expect(page.locator('#ground-view')).toBeVisible();
+    expect(await page.evaluate(()=>groundScene.uuid)).toBe(before.id);
+    await page.locator('#surface-tools').click();
+    await expect(page.locator('#left-panel')).toBeVisible();
+    await expect(page.locator('#right-panel')).toBeVisible();
+    await page.locator('#surface-tools').click();
+    await page.locator('#leave-tour').click();
+    await expect(page.locator('#mission-overlay')).toBeVisible();
+    expect(await page.evaluate(()=>groundScene===null && !running)).toBe(true);
+    expect(errors).toEqual([]);
+  });
+
+  test('phone base switches between live inspection and systems', async ({page})=>{
+    test.setTimeout(60000);
+    await page.setViewportSize({width:390,height:844});
+    await page.goto('/viewer.html');
+    await page.locator('#explore-base').click();
+    await page.waitForFunction(()=>surface && groundRenderer.info.render.frame>1);
+    await page.locator('#site-picker').selectOption('0');
+    await expect(page.locator('#site-info')).toContainText('Habitat');
+    await page.locator('#surface-tools').click();
+    await expect(page.locator('#right-panel')).toBeVisible();
+    await page.locator('#panel-switch').click();
+    await expect(page.locator('#left-panel')).toBeVisible();
+    await expect(page.locator('#right-panel')).toBeHidden();
+    await page.locator('#surface-tools').click();
+    await expect(page.locator('#site-info')).toBeVisible();
+  });
+
+  test('settlement districts require surplus, consume power and survive large checkpoints', async ({page})=>{
+    await useStaticDemoFallback(page);
+    await launchKitedMission(page);
+    const result=await page.evaluate(()=>{
+      state.missionContract={...state.missionContract,settlement:true,targetSols:10000};
+      state.sol=200;
+      state.modules=Array.from({length:10},(_,i)=>({type:'storage_depot',built:i+1}));
+      state.events=[];state.s_eff=1;state.power=499;
+      developSettlement();
+      const before=state.districts.length;
+      state.power=600;
+      developSettlement();
+      developSettlement();
+      state.log=Array(5500).fill('operations');
+      const save=serializeCartridge();
+      const reloaded=deserializeCartridge(save);
+      return {before,reloaded,power:state.power,demand:districtDemand(),districts:state.districts,ranked:rankingEligible()};
+    });
+    expect(result).toEqual({before:0,reloaded:true,power:350,demand:2,districts:[{built:200}],ranked:false});
+  });
+
+  test('landing hands the built surface to the simulation without rebuilding it',async ({page})=>{
+    test.setTimeout(60000);
+    await page.setViewportSize({width:900,height:640});
+    await page.goto('/viewer.html');
+    await page.locator('.mission-card').first().click();
+    await page.locator('#settlement-mode').check();
+    await page.locator('.launch-flight').click();
+    await page.waitForFunction(()=>landingPhase==='descent'&&landingShip);
+    const scene=await page.evaluate(()=>groundScene.uuid);
+    await page.locator('#skip-descent').click();
+    await page.waitForFunction(()=>running&&state.sol>0);
+    expect(await page.evaluate(()=>[groundScene.uuid,landingPhase,state.missionContract.targetSols]))
+      .toEqual([scene,'playing',10000]);
+    await expect(page.locator('#surface-play')).toBeVisible();
+  });
+
   test.describe('Classroom demo', () => {
     // Serial fallback runs avoid parallel browser/WebGL resource exhaustion in stress repeats.
     test.describe.configure({ mode: 'serial' });

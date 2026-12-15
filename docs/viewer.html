@@ -8,6 +8,8 @@
 <script src="https://unpkg.com/globe.gl"></script>
 <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
 <script src="twin-pairing.js"></script>
+<script src="jezero.js"></script>
+<script src="surface.js"></script>
 <style>
 :root{--bg:#090c10;--panel:rgba(12,16,21,.96);--border:#343b44;
 --blue:#78baff;--green:#81e2b2;--yellow:#ffcf75;--red:#ff8077;--cyan:#98d8ed;
@@ -486,6 +488,66 @@ body.cinematic-active .kited-twin-stage{
   #ground-view { bottom: 35vh }
   .kited-twin-stage{max-height:27vh;font-size:9px}
 }
+body.on-surface:not(.demo-mode) #ground-view{inset:0;z-index:55}
+body.on-surface:not(.demo-mode) :where(#top-nav,#game-hdr,#cartridge-bar,.side-panel){display:none!important}
+body.on-surface.instruments:not(.demo-mode) #game-hdr{display:flex!important;top:0}
+body.on-surface.instruments:not(.demo-mode) .side-panel{display:block!important;z-index:75;top:54px;bottom:70px;height:auto}
+body.on-surface.instruments:not(.demo-mode) #cartridge-bar{display:flex!important;top:56px}
+body.on-surface:not(.instruments) #ground-view :is(#weather-hud,.kited-twin-stage){display:none!important}
+body.instruments #ground-view .kited-twin-stage{top:auto;bottom:77px;left:290px;width:min(320px,calc(100vw - 580px));max-height:32vh;overflow:auto}
+body.instruments #weather-hud{top:108px!important}
+#ground-canvas canvas{touch-action:none;cursor:grab;display:block}
+#ground-canvas canvas:active{cursor:grabbing}
+#ground-view .ground-header,#ground-view .ground-hud,#site-info,#surface-map{
+  position:absolute;background:#0a1119e6;border:1px solid #ffffff35;border-radius:10px;box-shadow:0 5px 20px #0004}
+#ground-view .ground-header{inset:16px 16px auto;gap:6px;padding:6px;overflow-x:auto;justify-content:flex-start}
+.ground-header>*{flex:none}
+#ground-view .ground-header h2{color:#ffaf83;font:700 12px var(--font);padding:0 12px;letter-spacing:1px}
+.ground-header button,.ground-header select,#site-info button{font:600 13px Arial,sans-serif;padding:0 12px;height:36px;
+  background:#ffffff0b;color:white;border:1px solid #ffffff24;border-radius:6px;cursor:pointer}
+.ground-header select{max-width:175px;background:#18222b}
+.ground-header button:hover,.ground-header button[aria-pressed=true],#site-info button:hover{background:#ff8158;color:#16100c}
+#ground-view .ground-hud{inset:auto auto 16px 16px;max-width:calc(100% - 32px);padding:10px 16px;gap:20px;overflow:auto;pointer-events:auto}
+#ground-view .hud-val{font-size:15px;color:#fff}
+#ground-view .hud-label{font-size:10px}
+#site-info{bottom:90px;left:16px;padding:14px;width:min(318px,85%);font:14px/1.5 Arial,sans-serif;z-index:61}
+#site-info h3{color:#ffb285;font-size:17px}
+#site-info p{margin:6px 0 10px;white-space:pre-line}
+#surface-map{right:16px;bottom:16px;width:148px;height:148px;cursor:crosshair;z-index:60}
+#surface-hint{position:absolute;top:82px;left:20px;font:12px var(--font);text-shadow:0 1px 4px #000,0 0 8px black;color:white;pointer-events:none}
+#history-strip{position:absolute;left:16px;top:106px;background:var(--panel);color:white;padding:12px;border-radius:8px;max-width:90%}
+#history-strip input{width:min(340px,70vw);display:block;accent-color:var(--rust);height:30px}
+#history-strip output{font-size:12px}
+body.landing #ground-view :is(.ground-header,.ground-hud,#site-info,#surface-map,#surface-hint),
+body.instruments #history-strip,body.cinematic-active #history-strip{display:none}
+body.on-surface #ground-canvas:has(.ground-webgl-fallback)~.kited-twin-stage{display:block!important;top:170px}
+#ground-view:has(.ground-webgl-fallback) :is(#surface-hint,#surface-map,#home-view,#drone-view,#walk-view,#director-view,#surface-time,#site-picker,#history-view){display:none}
+#ground-view .ground-webgl-fallback{top:96px}
+.launch-actions{flex-wrap:wrap}
+body.instruments #ground-view .ground-header{top:auto;bottom:8px;z-index:85}
+body.instruments :is(#ground-hud,#surface-map,#site-info,#surface-hint),body.demo-mode :is(#surface-map,#surface-hint),
+body.cinematic-active :is(#surface-map,#surface-hint,#site-info),body:not(.walking) :is(#touch-controls,#touch-look){display:none!important}
+body.walking #touch-controls{bottom:95px!important}
+body.walking #touch-look{bottom:95px!important}
+body.walking #surface-map{display:none}
+body.walking #surface-hint,body.demo-mode #ground-view .ground-header{display:none}
+body.landing #skip-descent{display:block}
+#skip-descent{display:none;position:fixed;right:16px;bottom:24px;z-index:410;padding:12px 18px;
+  border:1px solid var(--rust);background:var(--bg);color:white;border-radius:7px;cursor:pointer}
+@media(max-width:850px){
+  #ground-view .ground-header{inset:8px 8px auto}
+  #ground-view .ground-header h2,#surface-hint{display:none}
+  #ground-view .ground-hud{inset:auto 8px 8px;max-width:none;gap:14px;padding:8px}
+  #surface-map{width:90px;height:90px;bottom:76px;right:8px}
+  #site-info{left:8px;bottom:76px}
+  #ground-view:has(#site-info:not([hidden])) #surface-map{display:none}
+  body.instruments:not(.show-reserves).on-surface:not(.demo-mode) .side-panel.left,
+  body.instruments.show-reserves.on-surface:not(.demo-mode) .side-panel.right{display:none!important}
+  body.on-surface.instruments:not(.demo-mode) .side-panel{width:100%;top:42%;left:0}
+  body.instruments #ground-view .kited-twin-stage{left:8px;top:64px;bottom:auto;width:calc(100% - 16px);max-height:30vh}
+  body.instruments #panel-switch{display:block;order:-1}
+  body.instruments #weather-hud{display:none!important}
+}
 </style>
 </head>
 <body>
@@ -528,6 +590,7 @@ body.cinematic-active .kited-twin-stage{
     <p id="demo-objective">How long can your colony survive without Earth? In the guided demo, send one delayed repair command, then replay with a different AI rule.</p>
     <div class="launch-actions">
       <button type="button" class="quick-start-btn" id="quick-start-demo" onclick="startClassroomDemo(false)">Start guided demo <span aria-hidden="true">→</span></button>
+      <button type="button" id="explore-base" onclick="exploreBase()">Explore base</button>
       <button type="button" onclick="document.querySelector('.mission-index').scrollIntoView();document.querySelector('.filters [aria-pressed=true]').focus({preventScroll:true})">Choose mission ↓</button>
     </div>
     <div class="truth-note">JEZERO / 17 · Fixed scenario · Simulated telemetry</div>
@@ -688,6 +751,12 @@ body.cinematic-active .kited-twin-stage{
     <div id="cfg-weather" style="margin-top:16px;background:rgba(22,27,34,0.9);border:1px solid var(--border);border-radius:10px;padding:12px 16px;text-align:center"></div>
 
     <!-- Launch button -->
+    <label id="settlement-choice" style="display:flex;align-items:center;gap:10px;margin-top:14px">
+      <input type="checkbox" id="settlement-mode">
+      <span>Settlement campaign · 10,000 sols, unranked<br>
+        <small>Spend surplus power on connected districts after the core base is complete. Each district adds 2 kWh of demand per sol.</small>
+      </span>
+    </label>
     <div style="text-align:center;margin-top:20px;display:flex;gap:12px;justify-content:center">
       <button onclick="returnToMissions()" style="padding:10px 24px;border-radius:8px;border:1px solid var(--border);background:rgba(255,255,255,0.05);color:var(--dim);cursor:pointer;font-size:13px;font-family:var(--font)">← Back</button>
       <button class="launch-flight" onclick="launchConfigured()">▶ LAUNCH MISSION</button>
@@ -696,6 +765,7 @@ body.cinematic-active .kited-twin-stage{
 </div>
 
 <!-- ══ LANDING SEQUENCE (cinematic zoom text) ══ -->
+<button id="skip-descent" onclick="finishDescent()">Skip landing →</button>
 <div id="landing-overlay">
   <div id="landing-text"></div>
   <div id="landing-sub"></div>
@@ -855,10 +925,33 @@ body.cinematic-active .kited-twin-stage{
 <!-- Ground view (base + module + crew zoom) -->
 <div id="ground-view">
   <div class="ground-header">
-    <h2 id="ground-title">ARES COLONY — GROUND VIEW</h2>
-    <button class="back-btn" onclick="exitGround()">↑ RETURN TO ORBIT</button>
+    <h2 id="ground-title">JEZERO / 01</h2>
+    <button id="surface-play" onclick="toggleSim()">Play</button>
+    <button id="surface-tools" onclick="toggleInstruments()">Systems</button>
+    <select id="site-picker" aria-label="Inspect building or crew"></select>
+    <button id="home-view" onclick="surface?.home()">Base</button>
+    <button id="drone-view" onclick="setZoom('module')">Drone</button>
+    <button id="walk-view" onclick="setZoom('crew')">Walk</button>
+    <button id="director-view" onclick="surface?.direct()">Director</button>
+    <button id="surface-time" onclick="surface?.lighting()">Light: model</button>
+    <button id="history-view" onclick="surface?.history()">History</button>
+    <button onclick="setZoom('surface')">Orbit ↑</button>
+    <button id="leave-tour" hidden onclick="restartGame()">End tour</button>
   </div>
   <div id="ground-canvas"></div>
+  <div id="history-strip" hidden>
+    <output for="site-sol"></output>
+    <input type="range" id="site-sol" aria-label="Construction history by sol" min="0" max="0">
+    <small>Buildings and impacts only · Live resources unchanged</small>
+  </div>
+  <div id="surface-hint">Drag to orbit · Shift-drag to pan · Scroll to zoom · Select a building or crew member</div>
+  <canvas id="surface-map" width="296" height="296" aria-label="Site map. Use the inspection menu for keyboard navigation."></canvas>
+  <aside id="site-info" hidden>
+    <h3></h3><p></p>
+    <button onclick="surface?.focus()">Focus</button>
+    <button onclick="surface?.visit()">Go there</button>
+    <button onclick="surface?.clear()">Close</button>
+  </aside>
   <section class="kited-twin-stage" id="kited-twin-stage" aria-label="Kited vTwin telepresence stage">
     <h3>🪁 KITED VTWIN TELEPRESENCE</h3>
     <div class="kited-twin-list" id="kited-twin-list" role="list"></div>
@@ -2926,7 +3019,7 @@ function autonomyEligible(){
 }
 
 function rankingEligible(){
-  return !state?.demoScenario&&!demoSession?.replay&&
+  return !state?.missionContract?.settlement&&!state?.missionContract?.tour&&!state?.demoScenario&&!demoSession?.replay&&
     state?.importTrust!=='unverified'&&autonomyEligible();
 }
 
@@ -5399,6 +5492,17 @@ let globe=null, running=false, simInterval=null;
 let twinChannel=null;
 let currentZoom='planet';
 let groundScene=null,groundCamera=null,groundRenderer=null,groundAnimId=null;
+let surface=null;
+function exploreBase(){
+  launchMission('hybrid',null,{quickStart:true,seed:1842,missionContract:{...MISSION_CONTRACTS.hybrid,tour:true}});
+  stopSimulationClock('▶ START SIM');
+  document.getElementById('leave-tour').hidden=false;
+  setZoom('base');
+}
+function toggleInstruments(){
+  const open=document.body.classList.toggle('instruments');
+  document.getElementById('surface-tools').textContent=open?'Close systems':'Systems';
+}
 let groundRobots=[], groundCrew=[], groundVTwins=[];
 let cameraPOV=null; // {target: mesh, returnAt: timestamp} — for robot POV lock
 let activeMission = null;
@@ -5441,7 +5545,7 @@ function initGlobe(){
         <div style="background:rgba(0,0,0,0.85);color:#fff;padding:2px 6px;border-radius:3px;
         font-size:10px;margin-top:4px;border:1px solid rgba(255,255,255,0.2);white-space:nowrap">
         ${d.name}<br>HP: ${d.health}%</div></div>`;
-      el.onclick=(e)=>{e.stopPropagation();enterGround()};
+      el.onclick=(e)=>{e.stopPropagation();setZoom('base')};
       return el;
     });
 
@@ -5454,7 +5558,10 @@ function initGlobe(){
 
 // ── Zoom Levels ──
 function setZoom(level){
+  const groundMode=['base','module','crew'].includes(level);
   currentZoom=level;
+  document.body.classList.toggle('walking',level==='crew');
+  surface?.mode(level);
   document.querySelectorAll('.zoom-btn').forEach(b=>b.classList.remove('active'));
   document.getElementById('z-'+level)?.classList.add('active');
 
@@ -5462,7 +5569,7 @@ function setZoom(level){
   const ch=document.getElementById('fps-crosshair');
   const ml=document.getElementById('fps-mode-label');
   if(level==='crew'){
-    fpsPlayer={x:0,y:1.7,z:5,yaw:0,pitch:0};
+    fpsPlayer={x:0,y:1.7,z:10,yaw:0,pitch:0};
     fpsMode='walk';
     if(ch) ch.style.display='block';
     if(ml){ml.style.display='block';ml.textContent='FREE-WALK · CLICK TO LOOK · TAB TO RIDE CREW'}
@@ -5473,19 +5580,25 @@ function setZoom(level){
     if(document.pointerLockElement) document.exitPointerLock();
   }
 
-  // Fade out all views
+  if(groundMode&&surface&&document.body.classList.contains('on-surface')){
+    document.getElementById('globe-container').style.display='none';
+    document.getElementById('ground-view').classList.remove('fade-out');
+    updateAllUI();
+    return;
+  }
   ['globe-container','warmap-view','ground-view'].forEach(id=>{
     document.getElementById(id).classList.add('fade-out');
   });
 
   // After fade, show the target view
   setTimeout(()=>{
+    if(level!==currentZoom)return;
     document.getElementById('warmap-view').style.display='none';
     document.getElementById('ground-view').style.display='none';
     document.getElementById('globe-container').style.display='none';
 
     if(level==='planet'||level==='surface'){
-      exitGround();
+      exitGround(true);
       const el=document.getElementById('globe-container');
       el.style.display='block';
       setTimeout(()=>el.classList.remove('fade-out'),20);
@@ -5494,7 +5607,7 @@ function setZoom(level){
         else globe.pointOfView({lat:state.lat,lng:state.lng,altitude:0.15},1000);
       }
     } else if(level==='warmap'){
-      exitGround();
+      exitGround(true);
       const el=document.getElementById('warmap-view');
       el.style.display='block';
       setTimeout(()=>el.classList.remove('fade-out'),20);
@@ -5987,6 +6100,7 @@ function updateGroundKitedTwins(frame){
     });
     groundActor.kite.quaternion.copy(groundCamera.quaternion);
     groundActor.label.quaternion.copy(groundCamera.quaternion);
+    groundActor.label.visible=!!target||document.body.classList.contains('instruments');
 
     groundActor.targetBound=!!target;
     groundActor.targetTether.visible=!!target;
@@ -6032,20 +6146,32 @@ function getKitedTwinRenderSnapshot(){
 }
 
 function enterGround(){
+  if(warmapAnim)cancelAnimationFrame(warmapAnim);
   document.getElementById('ground-view').style.display='block';
+  document.body.classList.add('on-surface');
+  globe?.pauseAnimation?.();
   renderKitedTwinSemanticStage();
   if(!groundScene)buildGroundScene();
+  else if(!groundAnimId)surface?.resume();
   MarsAudio.marsWind();
 }
-function exitGround(){
+function exitGround(retain=false){
   document.getElementById('ground-view').style.display='none';
+  if(document.body.classList.contains('instruments'))toggleInstruments();
+  document.body.classList.remove('on-surface','walking');
+  if(!document.getElementById('game-hdr').inert)globe?.resumeAnimation?.();
+  cameraPOV=null;
   if(groundAnimId)cancelAnimationFrame(groundAnimId);
   groundAnimId=null;
   if(warmapAnim)cancelAnimationFrame(warmapAnim);
-  if(groundRenderer){groundRenderer.dispose();document.getElementById('ground-canvas').innerHTML=''}
-  groundVTwins.forEach(disposeKitedTwinGroundActor);
-  groundVTwins=[];groundRobots=[];groundCrew=[];
-  groundScene=null;groundCamera=null;groundRenderer=null;
+  if(!retain){
+    groundVTwins.forEach(disposeKitedTwinGroundActor);
+    surface?.dispose();
+    surface=null;
+    if(groundRenderer){groundRenderer.dispose();document.getElementById('ground-canvas').innerHTML=''}
+    groundVTwins=[];groundRobots=[];groundCrew=[];
+    groundScene=null;groundCamera=null;groundRenderer=null;
+  }
   // Exit pointer lock if active
   if(document.pointerLockElement) document.exitPointerLock();
   fpsPointerLocked=false;
@@ -6138,7 +6264,8 @@ document.addEventListener('pointerlockchange',()=>{
 
 function initFpsPointerLock(){
   const canvas=document.getElementById('ground-canvas');
-  if(!canvas) return;
+  if(!canvas||!canvas.requestPointerLock||canvas.dataset.listening)return;
+  canvas.dataset.listening='true';
   canvas.addEventListener('click',()=>{
     if(currentZoom==='crew'&&fpsMode==='walk'&&!fpsPointerLocked){
       canvas.requestPointerLock();
@@ -6229,7 +6356,7 @@ function createLandingShip(){
   landingShipData.crewDeployed=false;
   landingShipData.elapsed=0;
 
-  landingShip.position.set(0,120,0);
+  landingShip.position.set(21,120,0);
   groundScene.add(landingShip);
 }
 
@@ -6246,6 +6373,7 @@ function removeLandingShip(){
 
 function completeMissionLanding(ref){
   if(!ref)return;
+  document.body.classList.remove('landing');
   const {mission:m,wx,seed,startInDust,quickStart}=ref;
   const hud=document.getElementById('landing-hud');
   if(hud)hud.style.display='none';
@@ -6276,6 +6404,14 @@ function completeMissionLanding(ref){
   else scheduleSimulationClock(500);
 }
 
+function finishDescent(){
+  if(!landingShip||!landingMissionRef)return;
+  landingPhase='playing';
+  removeLandingShip();
+  completeMissionLanding(landingMissionRef);
+  landingMissionRef=null;
+}
+
 function completeMissionWithout3D(message,error){
   landingPhase='playing';
   exitGround();
@@ -6296,6 +6432,9 @@ function toggleLandingManual(){
 }
 
 function buildGroundScene(){
+  surface?.dispose();
+  surface=null;
+  cameraPOV=null;
   const c=document.getElementById('ground-canvas');
   if(groundAnimId){
     cancelAnimationFrame(groundAnimId);
@@ -6310,39 +6449,9 @@ function buildGroundScene(){
     setGroundWebGLFallback('Three.js or WebGL is not available');
     return;
   }
-  const w=c.clientWidth,h=c.clientHeight;
+  const w=c.clientWidth||innerWidth,h=c.clientHeight||innerHeight;
 
   groundScene=new T.Scene();
-  // Day/night cycle based on real Mars Local Mean Solar Time
-  const isDustStorm=state.events.some(e=>e.type==='dust_storm');
-  const marsHour=marsWeather.lmst; // 0-24 Mars hours
-  const isNight=marsHour<5.5||marsHour>19.5;
-  const isDawn=marsHour>=5.5&&marsHour<7.5;
-  const isDusk=marsHour>=17.5&&marsHour<19.5;
-  const isDay=!isNight&&!isDawn&&!isDusk;
-
-  // Sky color shifts with time of day
-  let skyColor,fogColor,sunIntensity,ambientIntensity,exposure;
-  if(isNight){
-    skyColor=0x0a0515;fogColor=0x0a0515;sunIntensity=0;ambientIntensity=0.25;exposure=0.7;
-  }else if(isDawn){
-    const t=(marsHour-5.5)/2;// 0→1
-    skyColor=lerpColor(0x1a0510,0x6b3020,t);fogColor=skyColor;
-    sunIntensity=t*0.8;ambientIntensity=0.15+t*0.3;exposure=0.4+t*0.4;
-  }else if(isDusk){
-    const t=(marsHour-17.5)/2;// 0→1
-    skyColor=lerpColor(0x6b3020,0x1a0510,t);fogColor=skyColor;
-    sunIntensity=(1-t)*0.8;ambientIntensity=0.4-t*0.25;exposure=0.8-t*0.4;
-  }else{// Day
-    skyColor=isDustStorm?0x553311:0x331a0d;
-    fogColor=skyColor;sunIntensity=isDustStorm?0.5:1.2;
-    ambientIntensity=isDustStorm?0.3:0.5;exposure=isDustStorm?0.6:0.9;
-  }
-
-  const fogDensity=isDustStorm?0.025:isNight?0.012:0.006;
-  groundScene.background=new T.Color(skyColor);
-  groundScene.fog=new T.FogExp2(fogColor,fogDensity);
-
   groundCamera=new T.PerspectiveCamera(55,w/h,0.1,2000);
   groundCamera.position.set(0,15,40);
   groundCamera.lookAt(0,2,0);
@@ -6355,424 +6464,26 @@ function buildGroundScene(){
     return;
   }
   groundRenderer.setSize(w,h);
-  groundRenderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+  groundRenderer.setPixelRatio(Math.min(window.devicePixelRatio,1.5));
   groundRenderer.shadowMap.enabled=true;
   groundRenderer.shadowMap.type=T.PCFSoftShadowMap;
   groundRenderer.toneMapping=T.ACESFilmicToneMapping;
-  groundRenderer.toneMappingExposure=exposure;
   c.appendChild(groundRenderer.domElement);
 
-  // Sun position moves with Mars time (east → west arc)
-  const sunAngle=(marsHour/24)*Math.PI*2-Math.PI/2;
-  const sunHeight=Math.max(0,Math.sin(sunAngle))*80;
-  const sunX=Math.cos(sunAngle)*60;
-
-  const ambient=new T.AmbientLight(isNight?0x111122:isDustStorm?0x442211:0x553322,ambientIntensity);
-  groundScene.add(ambient);
-  const sun=new T.DirectionalLight(isDawn||isDusk?0xff8844:0xffeedd,sunIntensity);
-  sun.position.set(sunX,sunHeight,30);sun.castShadow=!isNight;
-  sun.shadow.mapSize.width=2048;sun.shadow.mapSize.height=2048;
-  sun.shadow.camera.left=-60;sun.shadow.camera.right=60;
-  sun.shadow.camera.top=60;sun.shadow.camera.bottom=-60;
-  groundScene.add(sun);
-  // Warm fill from regolith (dims at night)
-  const fillLight=new T.HemisphereLight(isNight?0x223355:0xffa060,0x8b4513,isNight?0.2:0.3);
-  groundScene.add(fillLight);
-
-  // Stars visible at night
-  if(isNight||isDusk||isDawn){
-    const starsGeo=new T.BufferGeometry();
-    const starsPos=new Float32Array(600*3);
-    for(let i=0;i<600*3;i+=3){
-      const theta=Math.random()*Math.PI*2,phi=Math.random()*Math.PI*0.5;
-      const r2=200+Math.random()*100;
-      starsPos[i]=r2*Math.sin(phi)*Math.cos(theta);
-      starsPos[i+1]=r2*Math.cos(phi);
-      starsPos[i+2]=r2*Math.sin(phi)*Math.sin(theta);
-    }
-    starsGeo.setAttribute('position',new T.BufferAttribute(starsPos,3));
-    const starsMat=new T.PointsMaterial({color:0xffffff,size:isNight?0.8:0.3,transparent:true,opacity:isNight?0.9:0.3});
-    groundScene.add(new T.Points(starsGeo,starsMat));
-  }
-
-  // Mars terrain — multi-layer for depth
-  const gGeo=new T.PlaneGeometry(400,400,120,120);
-  const verts=gGeo.attributes.position;
-  const rr=rng32(42);
-  for(let i=0;i<verts.count;i++){
-    const x=verts.getX(i),y=verts.getY(i);
-    // Large-scale hills + medium rocks + small detail
-    const large=Math.sin(x*0.02)*Math.cos(y*0.015)*4;
-    const medium=Math.sin(x*0.1+1)*Math.cos(y*0.08+2)*1.5;
-    const small=(rr()-0.5)*1.2;
-    verts.setZ(i,large+medium+small);
-  }
-  gGeo.computeVertexNormals();
-  const gMat=new T.MeshStandardMaterial({
-    color:0x8b4513,roughness:0.95,metalness:0.02,flatShading:true,
-  });
-  const gnd=new T.Mesh(gGeo,gMat);
-  gnd.rotation.x=-Math.PI/2;gnd.receiveShadow=true;
-  groundScene.add(gnd);
-
-  // Scatter rocks on the surface
-  for(let i=0;i<60;i++){
-    const size=0.2+rr()*0.8;
-    const rockGeo=new T.DodecahedronGeometry(size,0);
-    const rockMat=new T.MeshStandardMaterial({color:0x6b3a1f,roughness:1,flatShading:true});
-    const rock=new T.Mesh(rockGeo,rockMat);
-    rock.position.set((rr()-0.5)*100,size*0.3,(rr()-0.5)*100);
-    rock.rotation.set(rr()*3,rr()*3,rr()*3);
-    rock.castShadow=true;
-    groundScene.add(rock);
-  }
-
-  // Dust particles (floating in the air)
-  const dustGeo=new T.BufferGeometry();
-  const dustCount=isDustStorm?2000:400;
-  const dustPos=new Float32Array(dustCount*3);
-  for(let i=0;i<dustCount*3;i+=3){
-    dustPos[i]=(rr()-0.5)*120;
-    dustPos[i+1]=rr()*30;
-    dustPos[i+2]=(rr()-0.5)*120;
-  }
-  dustGeo.setAttribute('position',new T.BufferAttribute(dustPos,3));
-  const dustMat=new T.PointsMaterial({color:isDustStorm?0xcc8844:0xaa7744,size:isDustStorm?0.15:0.08,transparent:true,opacity:isDustStorm?0.6:0.3});
-  const dustParticles=new T.Points(dustGeo,dustMat);
-  groundScene.add(dustParticles);
-
-  // ── Central Habitat Complex ──
-  // Main dome (transparent pressurized shell)
-  const domeG=new T.SphereGeometry(6,24,16,0,Math.PI*2,0,Math.PI/2);
-  const domeM=new T.MeshPhysicalMaterial({color:0x88bbdd,roughness:0.1,metalness:0.3,
-    transparent:true,opacity:0.25,clearcoat:1.0,clearcoatRoughness:0.1});
-  const dome=new T.Mesh(domeG,domeM);
-  dome.name='system:habitat';
-  groundScene.add(dome);
-  // Dome base ring
-  const ringG=new T.TorusGeometry(6,0.3,8,32);
-  const ringM=new T.MeshStandardMaterial({color:0xaabbcc,metalness:0.8,roughness:0.2});
-  const ring=new T.Mesh(ringG,ringM);
-  ring.rotation.x=Math.PI/2;ring.position.y=0.1;
-  groundScene.add(ring);
-  // Interior light glow inside dome (much brighter at night)
-  const glowLight=new T.PointLight(0xffeebb,isNight?2.5:0.6,isNight?35:15);
-  glowLight.position.set(0,3,0);
-  groundScene.add(glowLight);
-  // Dome emissive at night (warm glow from inside)
-  if(isNight||isDusk){
-    const innerGlowG=new T.SphereGeometry(4.5,16,10,0,Math.PI*2,0,Math.PI/2);
-    const innerGlowM=new T.MeshBasicMaterial({color:0xffeebb,transparent:true,opacity:0.08,side:T.BackSide});
-    groundScene.add(new T.Mesh(innerGlowG,innerGlowM));
-  }
-  // Airlock cylinder
-  const airlockG=new T.CylinderGeometry(1.2,1.2,2.5,12);
-  const airlockM=new T.MeshStandardMaterial({color:0x667788,metalness:0.6,roughness:0.3});
-  const airlock=new T.Mesh(airlockG,airlockM);
-  airlock.position.set(6.5,1.25,0);airlock.castShadow=true;
-  groundScene.add(airlock);
-  // Airlock door (red indicator)
-  const doorG=new T.PlaneGeometry(0.8,1.8);
-  const doorM=new T.MeshBasicMaterial({color:0x44ff44});
-  const door=new T.Mesh(doorG,doorM);
-  door.position.set(7.7,1.2,0);door.rotation.y=Math.PI/2;
-  groundScene.add(door);
-  // Landing pad (flat octagon near the dome)
-  const padG=new T.CylinderGeometry(8,8,0.15,8);
-  const padM=new T.MeshStandardMaterial({color:0x555555,roughness:0.8,metalness:0.2});
-  const pad=new T.Mesh(padG,padM);
-  pad.position.set(20,0.08,0);
-  groundScene.add(pad);
-  // Landing pad markings (H)
-  const hBar1=new T.Mesh(new T.BoxGeometry(4,0.02,0.5),new T.MeshBasicMaterial({color:0xffff00}));
-  hBar1.position.set(20,0.17,0);groundScene.add(hBar1);
-  const hBar2=new T.Mesh(new T.BoxGeometry(0.5,0.02,3),new T.MeshBasicMaterial({color:0xffff00}));
-  hBar2.position.set(18,0.17,0);groundScene.add(hBar2);
-  const hBar3=new T.Mesh(new T.BoxGeometry(0.5,0.02,3),new T.MeshBasicMaterial({color:0xffff00}));
-  hBar3.position.set(22,0.17,0);groundScene.add(hBar3);
-
-  // ── Colony Lighting — powered by colony health ──
-  // Lights ON if colony healthy (power > critical, not rationing)
-  // Lights OFF if rationing or power critical — workers can't see the path
-  const colonyHealthy = state.power > PCRIT && state.alloc.r >= 0.75 && state.alive;
-  const lightsOn = colonyHealthy;
-
-  // Pathway lights from dome to landing pad
-  for(let i=0;i<8;i++){
-    const lightPost=new T.Mesh(new T.CylinderGeometry(0.05,0.05,1.2,4),
-      new T.MeshStandardMaterial({color:0x666666,metalness:0.7}));
-    lightPost.position.set(7+i*1.6,0.6,1.5);groundScene.add(lightPost);
-    const bulbColor=lightsOn?(isNight?0xffaa44:0x886622):0x332211;
-    const bulb=new T.Mesh(new T.SphereGeometry(0.1,4,4),
-      new T.MeshBasicMaterial({color:bulbColor}));
-    bulb.position.set(7+i*1.6,1.25,1.5);groundScene.add(bulb);
-    if(isNight&&lightsOn){
-      const pl=new T.PointLight(0xffaa44,0.8,10);
-      pl.position.set(7+i*1.6,1.3,1.5);groundScene.add(pl);
-    }
-  }
-  // Landing pad corner beacons (red blink at night — always on if alive)
-  for(const[bx,bz]of[[14,-6],[14,6],[26,-6],[26,6]]){
-    const beacon=new T.Mesh(new T.CylinderGeometry(0.15,0.15,1,6),
-      new T.MeshStandardMaterial({color:0x444444,metalness:0.6}));
-    beacon.position.set(bx,0.5,bz);groundScene.add(beacon);
-    const bLight=new T.Mesh(new T.SphereGeometry(0.12,4,4),
-      new T.MeshBasicMaterial({color:state.alive?0xff2200:0x330000}));
-    bLight.position.set(bx,1.1,bz);groundScene.add(bLight);
-    if(isNight&&state.alive){
-      const rpl=new T.PointLight(0xff2200,0.6,12);
-      rpl.position.set(bx,1.2,bz);groundScene.add(rpl);
-    }
-  }
-  // Dome perimeter lights (ring of warm light — only when healthy)
-  for(let i=0;i<12;i++){
-    const a=i/12*Math.PI*2;
-    const lx=Math.cos(a)*6.5,lz=Math.sin(a)*6.5;
-    const perimColor=lightsOn?(isNight?0xffeebb:0x665533):0x221100;
-    const perimLight=new T.Mesh(new T.SphereGeometry(0.06,4,4),
-      new T.MeshBasicMaterial({color:perimColor}));
-    perimLight.position.set(lx,0.3,lz);groundScene.add(perimLight);
-    if(isNight&&lightsOn){
-      const ppl=new T.PointLight(0xffeebb,0.3,6);
-      ppl.position.set(lx,0.4,lz);groundScene.add(ppl);
-    }
-  }
-  // Flood lights on antenna tower (illuminate base at night — only when healthy)
-  if(isNight&&lightsOn){
-    const flood1=new T.SpotLight(0xddeeff,2.5,120,Math.PI/3,0.3);
-    flood1.position.set(-12,17,-10);flood1.target.position.set(0,0,0);
-    groundScene.add(flood1);groundScene.add(flood1.target);
-    const flood2=new T.SpotLight(0xddeeff,1.5,100,Math.PI/3,0.3);
-    flood2.position.set(-12,17,-10);flood2.target.position.set(20,0,0);
-    groundScene.add(flood2);groundScene.add(flood2.target);
-    // Secondary flood from opposite side
-    const flood3=new T.SpotLight(0xddeeff,1.5,100,Math.PI/3,0.4);
-    flood3.position.set(15,12,12);flood3.target.position.set(0,0,0);
-    groundScene.add(flood3);groundScene.add(flood3.target);
-    // Dome ring light (bright at night)
-    const domeRing=new T.PointLight(0xffeebb,1.2,30);
-    domeRing.position.set(0,1,0);
-    groundScene.add(domeRing);
-  }
-
-  // Built modules as distinct buildings
-  const moduleShapes={
-    greenhouse_dome:{color:0x22aa44,shape:'dome',scale:3},
-    isru_plant:{color:0x6688cc,shape:'box',scale:4},
-    repair_bay:{color:0xccaa44,shape:'box',scale:3},
-    radiation_shelter:{color:0x888888,shape:'bunker',scale:3},
-    solar_farm:{color:0x4488ff,shape:'flat',scale:5},
-    water_extractor:{color:0x44aacc,shape:'tower',scale:2},
-    comms_array:{color:0xcccccc,shape:'tower',scale:1},
-    storage_depot:{color:0xaa8844,shape:'box',scale:3},
-  };
-  const angleStep=Math.PI*2/Math.max(1,state.modules.length+4);
-  state.modules.forEach((mod,i)=>{
-    const cfg=moduleShapes[mod.type]||{color:0x666666,shape:'box',scale:2};
-    const angle=angleStep*(i+1);
-    const dist=12+i*2;
-    let mesh;
-    if(cfg.shape==='dome'){
-      const g=new T.SphereGeometry(cfg.scale,12,8,0,Math.PI*2,0,Math.PI/2);
-      mesh=new T.Mesh(g,new T.MeshStandardMaterial({color:cfg.color,transparent:true,opacity:0.5,roughness:0.3}));
-    }else if(cfg.shape==='tower'){
-      const g=new T.CylinderGeometry(0.3,0.5,cfg.scale*4,8);
-      mesh=new T.Mesh(g,new T.MeshStandardMaterial({color:cfg.color,metalness:0.7}));
-      mesh.position.y=cfg.scale*2;
-    }else if(cfg.shape==='flat'){
-      const g=new T.BoxGeometry(cfg.scale*2,0.3,cfg.scale*2);
-      mesh=new T.Mesh(g,new T.MeshStandardMaterial({color:cfg.color,metalness:0.5}));
-      mesh.position.y=1.5;
-    }else{
-      const g=new T.BoxGeometry(cfg.scale,cfg.scale*1.5,cfg.scale);
-      mesh=new T.Mesh(g,new T.MeshStandardMaterial({color:cfg.color,roughness:0.6}));
-      mesh.position.y=cfg.scale*0.75;
-    }
-    mesh.position.x=Math.cos(angle)*dist;
-    mesh.position.z=Math.sin(angle)*dist;
-    if(mod.type==='isru_plant')mesh.name='system:isru';
-    if(mod.type==='solar_farm'&&!groundScene.getObjectByName('system:power')){
-      mesh.name='system:power';
-    }
-    mesh.castShadow=true;
-    groundScene.add(mesh);
-
-    // Connection tube to central dome
-    const tubeG=new T.CylinderGeometry(0.15,0.15,dist-5,6);
-    const tubeM=new T.Mesh(tubeG,new T.MeshStandardMaterial({color:0x555555,metalness:0.6}));
-    tubeM.rotation.z=Math.PI/2;
-    tubeM.rotation.y=-angle;
-    tubeM.position.set(Math.cos(angle)*(5+dist)/2,0.5,Math.sin(angle)*(5+dist)/2);
-    groundScene.add(tubeM);
-
-    // Module indicator light + window glow at night
-    const indColor=cfg.shape==='dome'?0x44ff44:0x4488ff;
-    const ind=new T.Mesh(new T.SphereGeometry(0.1,4,4),new T.MeshBasicMaterial({color:indColor}));
-    ind.position.set(mesh.position.x,cfg.scale*1.8+0.5,mesh.position.z);
-    groundScene.add(ind);
-    if(isNight&&cfg.shape!=='flat'){
-      const winColor=cfg.shape==='dome'?0x44ff88:0xffeebb;
-      const modGlow=new T.PointLight(winColor,1.0,15);
-      modGlow.position.set(mesh.position.x,cfg.scale,mesh.position.z);
-      groundScene.add(modGlow);
-    }
-  });
-
-  // ── Autonomous Rovers — 1:1 with robot crew members ──
-  const robots=[];groundRobots=robots;
-  const botCrew=state.crew.filter(c=>c.alive&&(c.name.startsWith('OPT')||c.name.startsWith('LUN')));
-  const roverCount=Math.max(botCrew.length, 2); // at least 2 utility rovers even for human missions
-  for(let i=0;i<roverCount;i++){
-    const isCrewBot=i<botCrew.length;
-    const bc=isCrewBot?botCrew[i]:null;
-    const body=new T.Group();
-    // Rover body — crew bots are slightly larger
-    const scale=isCrewBot?1.2:0.8;
-    const chassisG=new T.BoxGeometry(1.2*scale,0.4*scale,0.8*scale);
-    const chassisColor=isCrewBot?0xeeeeee:0x999999;
-    const chassis=new T.Mesh(chassisG,new T.MeshStandardMaterial({color:chassisColor,metalness:0.5,roughness:0.4}));
-    chassis.position.y=0.3*scale;body.add(chassis);
-    const headG=new T.BoxGeometry(0.4*scale,0.3*scale,0.5*scale);
-    const head=new T.Mesh(headG,new T.MeshStandardMaterial({color:0x333333,metalness:0.7}));
-    head.position.set(0.4*scale,0.6*scale,0);body.add(head);
-    const lightG=new T.SphereGeometry(0.08*scale,6,6);
-    const lightM=new T.MeshBasicMaterial({color:0x44ff44});
-    const statusLight=new T.Mesh(lightG,lightM);
-    statusLight.position.set(0.4*scale,0.8*scale,0);body.add(statusLight);
-    for(const wx of [-0.4,0.4]){for(const wz of [-0.35,0.35]){
-      const wheelG=new T.CylinderGeometry(0.15*scale,0.15*scale,0.1*scale,8);
-      const wheel=new T.Mesh(wheelG,new T.MeshStandardMaterial({color:0x222222,roughness:0.9}));
-      wheel.rotation.x=Math.PI/2;wheel.position.set(wx*scale,0.15*scale,wz*scale);body.add(wheel);
-    }}
-    // Name label for crew bots
-    if(isCrewBot){
-      const cvs=document.createElement('canvas');cvs.width=128;cvs.height=32;
-      const ct=cvs.getContext('2d');
-      ct.fillStyle='rgba(0,0,0,0.7)';ct.fillRect(0,0,128,32);
-      ct.fillStyle='#58a6ff';ct.font='bold 13px monospace';ct.fillText(bc.name,4,20);
-      const tex=new T.CanvasTexture(cvs);
-      const tag=new T.Mesh(new T.PlaneGeometry(1.4,0.35),new T.MeshBasicMaterial({map:tex,transparent:true}));
-      tag.position.set(0,1.3*scale,0);body.add(tag);
-    }
-    body.position.set((rr()-0.5)*40,0,(rr()-0.5)*40);
-    body.castShadow=true;
-    groundScene.add(body);
-    robots.push({mesh:body,light:statusLight,vx:(rr()-0.5)*0.04,vz:(rr()-0.5)*0.04,timer:rr()*300,
-      task:['patrol','sample','repair','survey'][Math.floor(rr()*4)],
-      crewName:isCrewBot?bc.name:null,isCrewBot});
-  }
-
-  // ── Communications Array (tall antenna + dish) ──
-  const aGeo=new T.CylinderGeometry(0.08,0.12,18,6);
-  const antenna=new T.Mesh(aGeo,new T.MeshStandardMaterial({color:0xcccccc,metalness:0.9,roughness:0.1}));
-  antenna.position.set(-12,9,-10);antenna.castShadow=true;
-  groundScene.add(antenna);
-  // Dish
-  const dishG=new T.SphereGeometry(2,12,8,0,Math.PI*2,0,Math.PI/3);
-  const dishM=new T.MeshStandardMaterial({color:0xdddddd,metalness:0.7,roughness:0.2,side:T.DoubleSide});
-  const dish=new T.Mesh(dishG,dishM);
-  dish.position.set(-12,16,-10);dish.rotation.x=Math.PI*0.7;
-  groundScene.add(dish);
-  // Blink light
-  const blink=new T.Mesh(new T.SphereGeometry(0.2,6,6),new T.MeshBasicMaterial({color:0xff0000}));
-  blink.position.set(-12,18.5,-10);
-  groundScene.add(blink);
-
-  // ── Solar Panel Array (if no solar_farm module yet) ──
-  for(let i=0;i<4;i++){
-    const panelG=new T.BoxGeometry(3,0.05,2);
-    const panelM=new T.MeshStandardMaterial({color:0x2244aa,metalness:0.4,roughness:0.3});
-    const panel=new T.Mesh(panelG,panelM);
-    panel.position.set(-20+i*4,2,-15);
-    if(i===0&&!groundScene.getObjectByName('system:power'))panel.name='system:power';
-    panel.rotation.x=-0.3;
-    panel.castShadow=true;
-    groundScene.add(panel);
-    // Panel support pole
-    const poleG=new T.CylinderGeometry(0.08,0.08,2,4);
-    const pole=new T.Mesh(poleG,new T.MeshStandardMaterial({color:0x888888,metalness:0.7}));
-    pole.position.set(-20+i*4,1,-15);
-    groundScene.add(pole);
-  }
-
-  // ── Human Crew Figures — 1:1 with human crew members ──
-  const crewFigures=[];groundCrew=crewFigures;
-  const humanCrew=state.crew.filter(c=>c.alive&&!c.name.startsWith('OPT')&&!c.name.startsWith('LUN'));
-  humanCrew.forEach((c,i)=>{
-    const fig=new T.Group();
-    const bodyG=new T.CylinderGeometry(0.15,0.2,0.8,6);
-    const bodyM=new T.MeshStandardMaterial({
-      color:c.role==='CMDR'?0xff8800:c.role==='ENGR'?0x4488ff:c.role==='SCI'?0x44ff44:0xff4488
-    });
-    fig.add(new T.Mesh(bodyG,bodyM));
-    const helmG=new T.SphereGeometry(0.2,8,6);
-    const helmM=new T.MeshPhysicalMaterial({color:0xeeeeee,metalness:0.3,roughness:0.1,
-      clearcoat:0.8,transparent:true,opacity:0.7});
-    const helm=new T.Mesh(helmG,helmM);
-    helm.position.y=0.55;fig.add(helm);
-    const visorG=new T.SphereGeometry(0.12,6,4,0,Math.PI);
-    const visorM=new T.MeshBasicMaterial({color:0x88ccff});
-    const visor=new T.Mesh(visorG,visorM);
-    visor.position.set(0,0.55,0.12);fig.add(visor);
-    // Name tag
-    const cvs=document.createElement('canvas');cvs.width=128;cvs.height=32;
-    const ct=cvs.getContext('2d');
-    ct.fillStyle='rgba(0,0,0,0.7)';ct.fillRect(0,0,128,32);
-    ct.fillStyle='#3fb950';ct.font='bold 13px monospace';ct.fillText(c.name,4,20);
-    const tex=new T.CanvasTexture(cvs);
-    const tag=new T.Mesh(new T.PlaneGeometry(1.4,0.35),new T.MeshBasicMaterial({map:tex,transparent:true}));
-    tag.position.set(0,1.0,0);fig.add(tag);
-
-    const angle=Math.PI*0.5+i*(Math.PI*2/Math.max(1,humanCrew.length));
-    fig.position.set(Math.cos(angle)*8,0.5,Math.sin(angle)*8);
-    fig.castShadow=true;
-    groundScene.add(fig);
-    crewFigures.push({mesh:fig,baseAngle:angle,walkSpeed:0.003+rr()*0.002,crewName:c.name,
-      flashlight:null,flashCone:null});
-  });
-
-  // Attach personal flashlights to all crew and robots (only emit when path lights are off at night)
-  const T2=T; // alias for clarity
-  crewFigures.forEach(cf=>{
-    // Headlamp on helmet — small point light + visible cone mesh
-    const fl=new T2.SpotLight(0xffeedd,0,12,Math.PI/5,0.5);
-    fl.position.set(0,0.6,0.3);fl.target.position.set(0,0,3);
-    cf.mesh.add(fl);cf.mesh.add(fl.target);
-    // Visible flashlight beam cone (subtle)
-    const coneG=new T2.ConeGeometry(0.8,4,8,1,true);
-    const coneM=new T2.MeshBasicMaterial({color:0xffeedd,transparent:true,opacity:0,side:T2.DoubleSide});
-    const cone=new T2.Mesh(coneG,coneM);
-    cone.rotation.x=Math.PI/2;cone.position.set(0,0.4,2.2);
-    cf.mesh.add(cone);
-    cf.flashlight=fl;cf.flashCone=cone;
-  });
-  robots.forEach(r=>{
-    // Robot headlight — stronger, more focused
-    const hl=new T2.SpotLight(0xddffdd,0,18,Math.PI/6,0.4);
-    hl.position.set(0.5,0.7,0.4);hl.target.position.set(0,0,3);
-    r.mesh.add(hl);r.mesh.add(hl.target);
-    const coneG=new T2.ConeGeometry(0.6,5,8,1,true);
-    const coneM=new T2.MeshBasicMaterial({color:0xddffdd,transparent:true,opacity:0,side:T2.DoubleSide});
-    const cone=new T2.Mesh(coneG,coneM);
-    cone.rotation.x=Math.PI/2;cone.position.set(0.3,0.5,2.8);
-    r.mesh.add(cone);
-    r.flashlight=hl;r.flashCone=cone;
-  });
-
+  surface=createSurface(T,groundScene,groundCamera,groundRenderer);
+  const {robots,crewFigures,dustParticles}=surface;
+  groundRobots=robots;
+  groundCrew=crewFigures;
   syncGroundKitedTwins();
 
   // ── Animate ──
-  let frame=0;
+  let frame=0,landingTicks=0;
   function animate(){
     groundAnimId=requestAnimationFrame(animate);
     frame++;
     const reducedMotion=kitedTwinReducedMotion();
+    const dt=surface.tick(reducedMotion);
 
-    // ── CAMERA SYSTEM: multiple views into the sim ──
-    // planet/surface = globe.gl (handled by setZoom)
-    // base = birds eye orbit around colony
-    // module = closer orbit, lower angle, focused on buildings
-    // crew = FPS from a crew member or robot's perspective
     if(cameraPOV && cameraPOV.target){
       // Task POV lock — override everything
       const t=cameraPOV.target;
@@ -6793,15 +6504,16 @@ function buildGroundScene(){
     } else if(currentZoom==='crew'){
       if(fpsMode==='walk'){
         // FREE-WALK FPS — WASD movement relative to camera yaw
-        const speed=(fpsKeys.shift?0.18:0.08);
+        const speed=(fpsKeys.shift?8:3.5)*dt;
         const sinY=Math.sin(fpsPlayer.yaw),cosY=Math.cos(fpsPlayer.yaw);
         if(fpsKeys.w){fpsPlayer.x-=sinY*speed;fpsPlayer.z-=cosY*speed}
         if(fpsKeys.s){fpsPlayer.x+=sinY*speed;fpsPlayer.z+=cosY*speed}
         if(fpsKeys.a){fpsPlayer.x-=cosY*speed;fpsPlayer.z+=sinY*speed}
         if(fpsKeys.d){fpsPlayer.x+=cosY*speed;fpsPlayer.z-=sinY*speed}
         // Clamp to terrain bounds
-        fpsPlayer.x=Math.max(-180,Math.min(180,fpsPlayer.x));
-        fpsPlayer.z=Math.max(-180,Math.min(180,fpsPlayer.z));
+        fpsPlayer.x=Math.max(-480,Math.min(480,fpsPlayer.x));
+        fpsPlayer.z=Math.max(-480,Math.min(480,fpsPlayer.z));
+        fpsPlayer.y=1.7+surface.height(fpsPlayer.x,fpsPlayer.z);
         // Apply position and rotation to camera
         groundCamera.position.set(fpsPlayer.x,fpsPlayer.y,fpsPlayer.z);
         // Build rotation from yaw + pitch
@@ -6809,8 +6521,7 @@ function buildGroundScene(){
         groundCamera.quaternion.setFromEuler(euler);
       } else {
         // RIDE MODE — old shoulder-cam on a robot or crew member
-        const target=groundRobots.length?groundRobots[Math.floor(frame*0.001)%groundRobots.length]:
-          groundCrew.length?groundCrew[0]:null;
+        const target=surface.followed()||groundRobots[0]||groundCrew[0];
         if(target){
           const m=target.mesh;
           const fwd=target.vx!==undefined?Math.atan2(target.vx||0,target.vz||0):m.rotation.y;
@@ -6826,80 +6537,10 @@ function buildGroundScene(){
           groundCamera.lookAt(lookX,1,lookZ);
         }
       }
-    } else if(currentZoom==='module'){
-      // LOW ORBIT — closer, lower angle, focused on buildings and activity
-      const camAngle=reducedMotion ? .55 : frame*0.001;
-      const camDist=reducedMotion?20:18+Math.sin(frame*0.0008)*3;
-      const camHeight=reducedMotion?7:6+Math.sin(frame*0.0015)*1.5;
-      groundCamera.position.x=camDist*Math.sin(camAngle);
-      groundCamera.position.z=camDist*Math.cos(camAngle);
-      groundCamera.position.y=camHeight;
-      groundCamera.lookAt(0,1.5,0);
-    } else {
-      // BASE VIEW — standard birds-eye orbit
-      const camAngle=reducedMotion ? .65 : frame*0.0015;
-      const camDist=reducedMotion?42:40+Math.sin(frame*0.001)*5;
-      const camHeight=reducedMotion?16:15+Math.sin(frame*0.002)*3;
-      groundCamera.position.x=camDist*Math.sin(camAngle);
-      groundCamera.position.z=camDist*Math.cos(camAngle);
-      groundCamera.position.y=camHeight;
-      groundCamera.lookAt(0,2,0);
+    }else if(!landingShip){
+      surface.positionCamera(dt,reducedMotion);
     }
-
-    // Dust particle drift
-    const dPos=dustParticles.geometry.attributes.position;
-    for(let i=0;i<dPos.count;i++){
-      dPos.setX(i,dPos.getX(i)+(isDustStorm?0.08:0.02));
-      dPos.setY(i,dPos.getY(i)+Math.sin(frame*0.01+i)*0.01);
-      if(dPos.getX(i)>60)dPos.setX(i,-60);
-    }
-    dPos.needsUpdate=true;
-
-    // Rover movement
-    robots.forEach(r=>{
-      r.timer--;
-      if(r.timer<=0){
-        r.vx=(rr()-0.5)*0.04;r.vz=(rr()-0.5)*0.04;
-        r.timer=150+rr()*300;
-      }
-      r.mesh.position.x+=r.vx;r.mesh.position.z+=r.vz;
-      r.mesh.rotation.y=Math.atan2(r.vx,r.vz);
-      if(Math.abs(r.mesh.position.x)>50){r.vx*=-1;r.mesh.position.x=Math.sign(r.mesh.position.x)*49}
-      if(Math.abs(r.mesh.position.z)>50){r.vz*=-1;r.mesh.position.z=Math.sign(r.mesh.position.z)*49}
-      // Blink rover status light
-      r.light.material.color.setHex(Math.floor(frame/20+robots.indexOf(r)*7)%2?0x44ff44:0x116611);
-      // Headlight: ON when dark + colony lights OFF (rationing protocol)
-      const needFlashlight=isNight&&!lightsOn;
-      if(r.flashlight){r.flashlight.intensity=needFlashlight?2.5:0}
-      if(r.flashCone){r.flashCone.material.opacity=needFlashlight?0.06:0}
-    });
-
-    // Crew walking
-    crewFigures.forEach((cf,i)=>{
-      const a=cf.baseAngle+Math.sin(frame*cf.walkSpeed)*0.8;
-      cf.mesh.position.x=Math.cos(a)*8;
-      cf.mesh.position.z=Math.sin(a)*8;
-      cf.mesh.rotation.y=a+Math.PI/2;
-      // Slight bob while walking
-      cf.mesh.position.y=0.5+Math.abs(Math.sin(frame*0.05+i))*0.1;
-      // Headlamp: ON when dark + colony lights OFF (rationing — bring your flashlight)
-      const needFlashlight=isNight&&!lightsOn;
-      if(cf.flashlight){cf.flashlight.intensity=needFlashlight?1.8:0}
-      if(cf.flashCone){cf.flashCone.material.opacity=needFlashlight?0.04:0}
-    });
-
     updateGroundKitedTwins(frame);
-
-    // Antenna dish rotation
-    dish.rotation.y=frame*0.003;
-
-    // Blink
-    blink.material.color.setHex(Math.floor(frame/40)%2?0xff0000:0x220000);
-
-    // Interior dome light flicker (stronger at night)
-    const baseGlow=isNight?1.4:0.5;
-    const flickerAmp=isNight?0.2:0.1;
-    glowLight.intensity=baseGlow+Math.sin(frame*0.02)*flickerAmp;
 
     // ── PATROL: nervous system runs every render frame ──
     // Reads standing orders (reflex arcs) and applies continuous effects.
@@ -6907,7 +6548,9 @@ function buildGroundScene(){
     if(frame%3===0) runPatrol(); // every 3rd render frame (~20Hz)
 
     // ── LANDING SEQUENCE ANIMATION ──
-    if(landingShip&&(landingPhase==='descent'||landingPhase==='touchdown'||landingPhase==='deploy')){
+    if(landingShip)landingTicks+=dt*60;
+    while(landingShip&&landingTicks>=1){
+      landingTicks--;
       landingShipData.elapsed++;
 
       if(landingPhase==='descent'){
@@ -7063,18 +6706,6 @@ function buildGroundScene(){
           });
         }
 
-        // Crew slides to patrol positions over ~180 frames (3s)
-        if(landingShipData.crewDeployed&&landingShipData.deployTimer<240){
-          const t=Math.min(1,(landingShipData.deployTimer-60)/180);
-          crewFigures.forEach((cf,i)=>{
-            const targetA=cf.baseAngle;
-            const tx=Math.cos(targetA)*8;
-            const tz=Math.sin(targetA)*8;
-            cf.mesh.position.x+=(tx-cf.mesh.position.x)*t*0.05;
-            cf.mesh.position.z+=(tz-cf.mesh.position.z)*t*0.05;
-          });
-        }
-
         // Camera orbits during deploy
         groundCamera.position.x+=(landingShip.position.x+10*Math.sin(landingShipData.deployTimer*0.01)-groundCamera.position.x)*0.02;
         groundCamera.position.y+=(5-groundCamera.position.y)*0.03;
@@ -7082,19 +6713,13 @@ function buildGroundScene(){
         groundCamera.lookAt(landingShip.position.x,1.5,landingShip.position.z);
 
         // Finish deploy after crew has walked out (~4s total)
-        if(landingShipData.deployTimer>300){
-          landingPhase='playing';
-          removeLandingShip();
-          if(typeof landingMissionRef!=='undefined'&&landingMissionRef){
-            completeMissionLanding(landingMissionRef);
-            landingMissionRef=null;
-          }
-        }
+        if(landingShipData.deployTimer>300)finishDescent();
       }
     }
 
     groundRenderer.render(groundScene,groundCamera);
   }
+  surface.resume=animate;
   animate();
 }
 
@@ -7655,7 +7280,11 @@ function stepSim(){
   const addEvent=ev=>{
     state.events.push(ev);newEv.push(ev);
     const t=ev.type,sv=ev.severity||0;
-    if(t==='meteorite'){state.s_eff*=(1-0.15*sv);state.g_eff*=(1-0.2*sv)}
+    if(t==='meteorite'){
+      state.s_eff*=(1-0.15*sv);state.g_eff*=(1-0.2*sv);
+      if(!Array.isArray(state.surfaceImpacts))state.surfaceImpacts=[];
+      state.surfaceImpacts.push(s);
+    }
     if(t==='equipment_failure'){state.i_eff*=(1-0.15*sv);state.power-=20*sv}
     if(t==='solar_flare'){
       const dose=50*sv*eventRadiationMultiplier;
@@ -7737,7 +7366,7 @@ function stepSim(){
   state.o2=Math.max(0,state.o2-humanCount*O2_PP);
   state.h2o=Math.max(0,state.h2o-humanCount*H2O_PP*waterUseMultiplier);
   state.food=Math.max(0,state.food-humanCount*FOOD_PP*a.r);
-  state.power=Math.max(0,state.power-powerDemandPerSol(ac));
+  state.power=Math.max(0,state.power-powerDemandPerSol(ac)-districtDemand());
   // Thermal
   state.int_temp=Math.max(200,Math.min(310,state.int_temp+(state.power>PCRIT?0.5:-2)));
   const radiationMultiplier=state.research.includes('radiation_hardening')?0.7:1;
@@ -7805,6 +7434,7 @@ function stepSim(){
     MarsAudio.buildComplete();
     state.building=null;
   }}
+  if(state.missionContract?.settlement)developSettlement();
 
   // Supply chain
   tickSupplyChain(s);
@@ -7891,6 +7521,9 @@ function stepSim(){
          `${an}: "Everyone's on edge." ${bn}: "Three bad sols will do that."`,
          `${an}: "If this doesn't work out..." ${bn}: "Stop. Focus. We're getting through this."`];
       state.conversations.push(topics[Math.floor(R()*topics.length)]);
+      for(const [speaker,partner] of [[a2,b2],[b2,a2]]){
+        speaker.lastConversation={sol:s,partner:partner.name,text:state.conversations.at(-1)};
+      }
       if(state.conversations.length>20)state.conversations.shift();
     }
   }
@@ -7997,10 +7630,6 @@ function applyEchoVisuals(echo){
   if(echo.build&&echo.build.type==='construction_complete'){
     document.body.style.boxShadow='inset 0 0 60px rgba(63,185,80,0.2)';
     setTimeout(()=>{document.body.style.boxShadow='none'},1000);
-    // Rebuild ground scene to show new module
-    if(currentZoom==='base'||currentZoom==='module'){
-      exitGround();enterGround();
-    }
   }
 
   // ── Audio: update ambient layers ──
@@ -8276,7 +7905,7 @@ function updateAllUI(){
     ['O₂',s.o2,humanCount?humanCount*O2_PP*60:Math.max(1,s.o2),lifeSupportDays(s.o2,O2_PP,ac),deltas.o2,'--blue'],
     ['H₂O',s.h2o,humanCount?humanCount*H2O_PP*60:Math.max(1,s.h2o),lifeSupportDays(s.h2o,H2O_PP,ac),deltas.h2o,'--blue'],
     ['Food',s.food,humanCount?humanCount*FOOD_PP*60:Math.max(1,s.food),lifeSupportDays(s.food,FOOD_PP,ac),deltas.food/1000,'--yellow'],
-    ['Power',s.power,1000,s.power/powerDemandPerSol(ac),deltas.power,'--purple']];
+    ['Power',s.power,1000,s.power/(powerDemandPerSol(ac)+districtDemand()),deltas.power,'--purple']];
   document.getElementById('reserve-limit').textContent=reserveLimit(res.map(([name,,,sols])=>[name,sols]));
   renderRecorder();
   document.getElementById('resources').innerHTML=res.map(([l,v,mx,d,delta,c])=>{
@@ -8480,6 +8109,7 @@ let simulationClockStarts = 0;
 let scheduledClockStart = null;
 
 function updateSimulationToggleControls(){
+  document.getElementById('surface-play').textContent=running?'Pause':'Play';
   const pauseButton=document.getElementById('demo-pause-button');
   if(!pauseButton)return;
   pauseButton.textContent=running?'⏸ PAUSE':'▶ RESUME';
@@ -8529,7 +8159,6 @@ function runSimulationTick(){
   }
   stepSim();
   autoSaveCheck();
-  if(state.sol%25===0&&groundScene){exitGround();enterGround()}
   if(state.outcome==='won'){
     stopSimulationClock('MISSION COMPLETE');
     clearDecisionTimers(false);
@@ -8869,7 +8498,7 @@ let resultBackgroundState=null;
 
 function setGameUiVisible(visible){
   if(!visible)inspectedSol=null;
-  if(visible)globe?.resumeAnimation?.();
+  if(visible&&!groundScene)globe?.resumeAnimation?.();
   else globe?.pauseAnimation?.();
   GAME_UI_IDS.forEach(id=>{
     const element=document.getElementById(id);
@@ -9483,6 +9112,8 @@ function configureMission(key){
   const m = MISSIONS[key];
   if(!m) return;
   pendingConfig = key;
+  document.getElementById('settlement-mode').checked=false;
+  document.getElementById('settlement-choice').style.display=key==='lunar'?'none':'flex';
   selectedFlight = document.activeElement.closest('.mission-card');
 
   document.getElementById('mission-pick').style.display = 'none';
@@ -9626,10 +9257,30 @@ function launchConfigured(){
   lispyCode=LISPY_PROGRAMS[lispySel]||LISPY_PROGRAMS.adaptive_governor;
 
   // Launch with custom config
-  launchMission(key, customMission);
+  const settlement=key!=='lunar'&&document.getElementById('settlement-mode').checked;
+  launchMission(key, customMission,settlement?{missionContract:{
+    ...MISSION_CONTRACTS[key],settlement:true,targetSols:10000,
+    objective:'Sustain the settlement for 10,000 sols.'
+  }}:{});
+}
+
+function districtDemand(){
+  return state.missionContract?.settlement?(state.districts?.length||0)*2:0;
+}
+
+function developSettlement(){
+  if(!Array.isArray(state.districts))state.districts=[];
+  const count=state.districts.length;
+  if(count>=48||state.modules.length<10||state.sol<200+count*200)return;
+  if(state.power<500||state.s_eff<.55||state.events.some(e=>e.type==='dust_storm'))return;
+  state.power-=250;
+  state.districts.push({built:state.sol});
+  state.log.push(`Sol ${state.sol}: Connected district ${count+1} · 250 kWh construction cost.`);
 }
 
 function launchMission(key, customConfig, launchOptions={}){
+  if(surface)exitGround();
+  document.getElementById('leave-tour').hidden=true;
   const m = customConfig || MISSIONS[key];
   if(!m) return;
   clearExternalKitedTwinAuthorizations();
@@ -9701,9 +9352,10 @@ function launchMission(key, customConfig, launchOptions={}){
   };
 
   if(launchOptions.quickStart){
-    completeMissionWithout3D(
-      '[3D] Classroom quick start skips the landing cinematic.'
-    );
+    landingPhase='playing';
+    exitGround();
+    completeMissionLanding(landingMissionRef);
+    landingMissionRef=null;
     return;
   }
 
@@ -9757,8 +9409,10 @@ function launchMission(key, customConfig, launchOptions={}){
   setTimeout(()=>{
     // Enter ground view and build landing ship
     landingPhase='descent';
+    document.body.classList.add('landing');
     try{
       enterGround();
+      if(!surface)throw new Error('No WebGL surface');
       setZoom('base');
       createLandingShip();
       initFpsPointerLock();
@@ -10203,6 +9857,9 @@ function computeScore(){
 function serializeCartridge(){
   if(!cartridgeId) cartridgeId = generateCartridgeId();
   const score = computeScore();
+  // Extended campaigns outlive the cartridge's 5,000-entry collection limit.
+  const longRun=state.missionContract?.settlement;
+  const checkpoint=longRun?{...state,log:state.log.slice(-1500)}:state;
 
   return {
     _format: 'mars-barn-cartridge',
@@ -10230,7 +9887,7 @@ function serializeCartridge(){
     },
 
     // Full colony state (the organism)
-    state: JSON.parse(JSON.stringify(state)),
+    state: JSON.parse(JSON.stringify(checkpoint)),
     demoCheckpoint: serializeDemoCheckpoint(),
 
     // Nervous system memory
@@ -10239,10 +9896,10 @@ function serializeCartridge(){
     dnaHistory: dnaHistory.slice(-500),
     
     // Player decisions
-    taskHistory: taskHistory,
+    taskHistory: longRun?taskHistory.slice(-500):taskHistory,
     tasksResolved: tasksResolved,
     tasksIgnored: tasksIgnored,
-    interventionHistory: interventionHistory,
+    interventionHistory: longRun?interventionHistory.slice(-1000):interventionHistory,
     autonomyEligible: autonomyEligible(),
     rankingEligible: rankingEligible(),
     
@@ -10377,6 +10034,11 @@ function validateCartridge(cartridge){
   }
   if(typeof cartridge.state.alive!=='boolean'){
     return 'Cartridge alive state is invalid.';
+  }
+  const districts=cartridge.state.districts;
+  if(districts!==undefined&&(!Array.isArray(districts)||districts.length>48||
+      districts.some(d=>!Number.isInteger(d?.built)||d.built<0||d.built>cartridge.state.sol))){
+    return 'Invalid settlement construction history.';
   }
   const allocation=cartridge.state.alloc;
   if(!allocation||!['h','i','g','r'].every(field=>Number.isFinite(allocation[field]))){
@@ -10613,6 +10275,8 @@ function focusRecoveredGameSurface(){
 }
 
 function resumeFromCartridge(cartridge){
+  exitGround();
+  document.getElementById('leave-tour').hidden=!state.missionContract?.tour;
   // Hide mission overlay
   setMissionOverlayVisible(false);
 
@@ -10657,6 +10321,7 @@ function autoSaveCheck(){
 }
 
 function autoSave(){
+  if(state.missionContract?.tour)return;
   try{
     const cartridge = serializeCartridge();
     // Trim to keep localStorage lean
@@ -12700,6 +12365,7 @@ document.addEventListener('keydown', e=>{
     if(fpsMode==='ride'&&document.pointerLockElement) document.exitPointerLock();
   }
 });
+if(new URLSearchParams(location.search).has('base'))exploreBase();
 </script>
 </body>
 </html>
