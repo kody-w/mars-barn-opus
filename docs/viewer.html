@@ -3,14 +3,15 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>First Principles to Mars</title>
+<title>First Principles to Mars · Mission Control</title>
+<link rel="preload" as="image" href="viking-mars.jpg">
 <script src="https://unpkg.com/globe.gl"></script>
 <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
 <script src="twin-pairing.js"></script>
 <style>
-:root{--bg:#0a0e14;--panel:rgba(10,14,20,0.92);--border:rgba(88,166,255,0.15);
---blue:#58a6ff;--green:#3fb950;--yellow:#d29922;--red:#da3633;--cyan:#79c0ff;
---text:#c9d1d9;--dim:#484f58;--font:'Courier New',monospace}
+:root{--bg:#090c10;--panel:rgba(12,16,21,.96);--border:#343b44;
+--blue:#78baff;--green:#81e2b2;--yellow:#ffcf75;--red:#ff8077;--cyan:#98d8ed;
+--text:#f4f3ee;--dim:#a5afbb;--font:ui-monospace,'Courier New',monospace;--rust:#ff794f}
 *{margin:0;padding:0;box-sizing:border-box}
 body{background:#000;color:var(--text);font-family:var(--font);overflow:hidden;height:100vh}
 :focus-visible{outline:2px solid #fff!important;outline-offset:3px!important}
@@ -39,7 +40,7 @@ animation:pulse 2s infinite;margin-right:6px}
 .fade-in{opacity:1}
 
 /* Globe container */
-#globe-container{position:fixed;top:60px;left:0;right:0;bottom:0}
+#globe-container,#warmap-view{position:fixed;top:54px;left:0;right:0;bottom:0}
 #globeViz{width:100%;height:100%}
 
 /* Ground view overlay */
@@ -112,40 +113,87 @@ padding:8px;margin:4px 0;cursor:pointer;transition:all 0.2s}
 
 /* ── Mission Selector Overlay ── */
 #mission-overlay{position:fixed;top:0;left:0;right:0;bottom:0;z-index:500;
-  background:rgba(0,0,0,0.85);backdrop-filter:blur(8px);
+  background:var(--bg);isolation:isolate;color:var(--text);font:15px Arial,sans-serif;
   display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
-  transition:opacity 1s ease-out;overflow-y:auto;padding:20px}
+  transition:opacity .45s ease-out;overflow:auto;padding:0 max(5vw,(100vw - 1220px)/2) 40px}
+#mission-overlay>*{flex:none}
 #mission-overlay.fade-out{opacity:0;pointer-events:none}
-#mission-overlay h1{font-size:36px;color:#fff;letter-spacing:6px;margin-bottom:4px;
-  text-shadow:0 0 40px rgba(88,166,255,0.4)}
-#mission-overlay .subtitle{color:var(--dim);font-size:14px;margin-bottom:14px;text-align:center;max-width:680px;line-height:1.6}
-.mission-launch{width:min(680px,100%);text-align:center;margin:12px auto 16px;padding:16px;
-  background:rgba(22,27,34,0.94);border:1px solid var(--cyan);border-radius:12px;
-  box-shadow:0 0 28px rgba(88,166,255,0.12)}
-.mission-launch p{font-size:12px;line-height:1.6;color:var(--text);margin-bottom:12px}
-.quick-start-btn{width:100%;min-height:52px;padding:12px 18px;border:1px solid var(--green);
-  border-radius:8px;background:rgba(63,185,80,0.2);color:#fff;cursor:pointer;
-  font:700 15px var(--font);letter-spacing:1px}
-.quick-start-btn:hover,.quick-start-btn:focus-visible{background:rgba(63,185,80,0.35);
-  outline:2px solid #fff;outline-offset:2px}
-.truth-note{font-size:10px;color:#b1bac4;line-height:1.5;margin-top:10px}
-.advanced-missions{width:min(1100px,100%);margin:0 auto}
-.advanced-missions>summary{cursor:pointer;color:var(--cyan);text-align:center;font-size:12px;
-  padding:10px;list-style-position:inside}
-.mission-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;max-width:1100px;width:100%}
-.mission-card{background:rgba(22,27,34,0.9);border:1px solid var(--border);border-radius:10px;
-  padding:20px 16px;cursor:pointer;transition:all 0.3s;position:relative;overflow:hidden;
-  color:var(--text);font-family:var(--font);text-align:left;width:100%}
-.mission-card:hover,.mission-card:focus-visible{transform:translateY(-4px);border-color:var(--cyan);
-  box-shadow:0 8px 32px rgba(88,166,255,0.15)}
-.mission-card .diff{position:absolute;top:12px;right:12px;font-size:9px;padding:2px 8px;
-  border-radius:10px;font-weight:700;letter-spacing:0.5px}
-.diff-easy{background:#1a3a1a;color:var(--green)}.diff-medium{background:#2a2a1a;color:var(--yellow)}
-.diff-hard{background:#3a2a1a;color:#ff9944}.diff-extreme{background:#3a1a1a;color:var(--red)}
-.mission-card h3{font-size:15px;margin-bottom:8px;letter-spacing:0.5px}
-.mission-card .desc{font-size:11px;color:var(--dim);line-height:1.5;margin-bottom:12px;min-height:48px}
-.mission-card .stats{font-size:10px;color:var(--dim);border-top:1px solid var(--border);padding-top:8px;line-height:1.8}
-.mission-card .stats span{color:var(--text)}
+.mast,.mission-index,.filters,.launch-actions{display:flex;align-items:center;gap:10px}
+.mast,.mission-index{width:100%;justify-content:space-between;border-bottom:1px solid var(--border)}
+.mast{order:-1;height:68px;font:700 12px var(--font);letter-spacing:2px}
+.mast span{display:flex;align-items:center;gap:12px}
+.mast svg{width:36px;fill:var(--rust)}
+.mission-launch{width:100%;position:relative;padding:clamp(32px,3vw,48px) 0;isolation:isolate}
+.orbit-art{position:absolute;inset:0 -5vw;overflow:hidden;z-index:-1;pointer-events:none;
+  background:radial-gradient(ellipse 47% 100% at 73% 55%,#62291e70,transparent)}
+/* Viking mosaic: NASA/JPL/USGS, PIA00407. */
+.planet{position:absolute;width:min(49vw,680px);aspect-ratio:1;left:51%;top:9%;border-radius:50%;
+  background:radial-gradient(circle at 11% 22%,transparent 19%,#280d0a42 38%,#090c10ed 72%,#090c10 86%),
+    url(viking-mars.jpg) center/102% no-repeat;
+  box-shadow:inset 4px 3px 9px #ffd0a48a,-8px -5px 32px #ff754f30;transform:rotate(-14deg)}
+.orbit-art svg{position:absolute;width:65%;right:0;top:0;height:100%}
+.orbit-art:after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 70%,var(--bg)),linear-gradient(90deg,transparent 94%,var(--bg))}
+.eyebrow,.truth-note,.diff,.mission-card:before,.mast button,.filters button{font:600 11px var(--font);letter-spacing:1px}
+.eyebrow{color:var(--rust);letter-spacing:2px}
+#mission-overlay h1{font-size:clamp(42px,5.6vw,80px);line-height:.94;letter-spacing:-.065em;margin:18px 0}
+#mission-overlay h1 span{color:var(--rust)}
+.mission-launch p{font-size:16px;line-height:1.5;color:#c4cad1;max-width:min(440px,48%);margin-bottom:22px}
+.launch-actions button,.mast button,.filters button{border-radius:6px;cursor:pointer;border:1px solid var(--border);
+  background:#11151bcc;color:var(--text);padding:0 17px;min-height:44px}
+.launch-actions button{font:600 14px Arial,sans-serif;min-height:48px}
+.launch-actions .quick-start-btn{background:var(--rust);color:#1b0c05;border:none}
+.quick-start-btn span{margin-left:18px;font-size:18px}
+.launch-actions button:hover,.mast button:hover,.filters button:hover{border-color:var(--rust);filter:brightness(1.16)}
+.truth-note{margin-top:14px;color:var(--dim);font-weight:400;letter-spacing:0}
+.mission-index{padding:12px 0 16px;margin-bottom:16px}
+.mission-index h2{font-size:24px;letter-spacing:-.7px}
+.filters{gap:4px}
+.filters button{color:var(--dim);min-height:36px;letter-spacing:0;padding:0 12px;border-color:transparent}
+.filters button[aria-pressed=true]{background:#35211c;color:#ffac90;border-color:#8c4932}
+.mission-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;width:100%}
+.mission-card{background:linear-gradient(115deg,#181e25,#10141a);border:1px solid var(--border);border-radius:10px;
+  padding:18px;cursor:pointer;transition:background .2s,border-color .2s;position:relative;
+  color:var(--text);font-family:inherit;text-align:left;width:100%;align-content:start}
+.mission-card:before{content:attr(data-flight);color:var(--dim)}
+.mission-card:after{content:"↗";position:absolute;right:16px;bottom:14px;color:var(--dim);font-size:18px}
+.mission-card:hover,.mission-card:focus-visible{border-color:var(--rust);background:#281d1b}
+.mission-card:hover:after{color:var(--rust)}
+.mission-card .diff{float:right;font-size:10px}
+.diff-easy{color:var(--green)}.diff-medium{color:var(--yellow)}
+.diff-hard{color:#ff9944}.diff-extreme{color:var(--red)}
+.mission-card h3{font-size:18px;margin:16px 0 6px;letter-spacing:-.4px;color:var(--text)!important}
+.mission-card .desc{font-size:14px;color:var(--dim);line-height:1.45;margin-right:18px}
+#mission-overlay:has(#mission-config:not([hidden]))>:is(.mission-launch,.mission-index,#autosave-recovery){display:none!important}
+#mission-config{margin-top:24px}
+#mission-config input,#mission-config select,#mission-config button{min-width:0}
+#mission-config input{min-height:30px}
+#mission-config label,#mission-config button div,#cfg-survival-est{font-size:13px!important}
+#cfg-weather>div,#mission-config>div:last-child{flex-wrap:wrap}
+#game-hdr{flex-wrap:nowrap;scrollbar-width:thin;background:var(--panel);padding:4px 8px;top:32px}
+#game-hdr h1,#panel-switch{display:none}
+#top-nav{height:32px;overflow-x:auto;white-space:nowrap}
+#reserve-limit,#cfg-limit{display:block;color:var(--yellow);font:600 13px/1.5 Arial,sans-serif;margin:6px 0}
+#resources .res-label{width:52px;font-size:12px}
+#resources .res-val{width:90px;font-size:12px}
+#resources .res-bar{margin:9px 0}
+.recorder-head{display:flex;justify-content:space-between;align-items:center;margin-top:16px}
+.recorder-head select,#follow-sol{background:#171e26;color:var(--text);border:1px solid var(--border);
+  border-radius:4px;padding:6px;font:12px Arial,sans-serif}
+#flow-chart{width:100%;height:70px;display:block;margin-top:8px;background:#080b10;border-radius:5px}
+#flow-sol{width:100%;height:26px;accent-color:var(--rust)}
+#flow-reading{display:block;line-height:1.5;color:var(--text);margin-top:4px}
+#follow-sol{cursor:pointer;color:var(--green)}
+#mission-config .launch-flight{padding:14px 24px;border-radius:7px;border:none;background:var(--rust);
+  color:var(--bg);font:700 15px var(--font);cursor:pointer}
+#mission-config .launch-flight:hover{filter:brightness(1.15)}
+#mission-config .launch-flight:disabled{opacity:.55;cursor:not-allowed}
+#game-hdr .zoom-btn{border-radius:5px;min-height:34px;background:#171e26;color:var(--text)}
+#game-hdr .zoom-btn.active,#game-hdr #sim-btn{border-color:var(--rust);color:#ffb197;background:#35211c}
+.side-panel h3{font-size:12px;color:#ffae91;border-top:1px solid var(--border);padding-top:12px}
+@media(min-width:769px){
+  .side-panel,#globe-container,#ground-view,.ground-header,#warmap-view{top:84px}
+  body.demo-mode #demo-console{top:88px;max-height:calc(100dvh - 100px)}
+}
 
 /* ── Landing Sequence Overlay ── */
 #landing-overlay{position:fixed;top:0;left:0;right:0;bottom:0;z-index:400;
@@ -194,7 +242,7 @@ padding:8px;margin:4px 0;cursor:pointer;transition:all 0.2s}
 #demo-console{display:none;position:fixed;z-index:82;top:68px;left:292px;right:292px;
   max-height:calc(100vh - 90px);overflow-y:auto;padding:12px;background:rgba(8,11,16,0.96);
   border:1px solid var(--cyan);border-radius:10px;box-shadow:0 8px 32px rgba(0,0,0,.5);
-  font-size:11px}
+  font:13px/1.5 Arial,sans-serif}
 body.demo-mode #demo-console{display:block}
 body.demo-mode .emergency-controls{display:none!important}
 .demo-console-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;
@@ -317,12 +365,7 @@ body.demo-mode .emergency-controls{display:none!important}
 .score-grade.grade-d{color:#ff9944}.score-grade.grade-f{color:var(--red)}
 
 /* ── Load Cartridge on Mission Screen ── */
-.load-cartridge-zone{margin-top:24px;padding:16px;border:2px dashed var(--border);border-radius:10px;
-  text-align:center;cursor:pointer;transition:all 0.3s;max-width:400px;width:100%;
-  color:var(--text);font-family:var(--font);background:transparent}
-.load-cartridge-zone:hover{border-color:var(--cyan);background:rgba(88,166,255,0.05)}
-.load-cartridge-zone.dragover{border-color:var(--green);background:rgba(63,185,80,0.1)}
-.load-cartridge-zone input[type="file"]{display:none}
+#cartridge-drop.dragover{border-color:var(--green);background:rgba(63,185,80,0.1)}
 
 /* ── Cinematic Mode (from Levi) ── */
 .cinematic-letterbox{position:fixed;left:0;right:0;height:0;background:#000;z-index:9999;
@@ -357,7 +400,15 @@ body.cinematic-active .kited-twin-stage{
   .side-panel { position: fixed; top: auto; bottom: 0; left: 0; right: 0; 
     width: 100%; height: 40vh; z-index: 80; border-top: 1px solid var(--border);
     border-right: none; border-left: none; overflow-y: auto }
-  .side-panel.left { display: none } /* hide left panel by default on mobile */
+  .side-panel.left { display: none }
+  body:not(.demo-mode) #panel-switch{display:block;order:-1}
+  body.show-reserves:not(.demo-mode) .side-panel.left{display:block}
+  body.show-reserves:not(.demo-mode) .side-panel.right{display:none}
+  #top-nav{display:none!important}
+  #game-hdr{top:0}
+  #game-hdr .zoom-bar{display:flex;order:2}
+  body.demo-mode .side-panel{display:none}
+  #demo-console{top:54px;left:6px;right:6px;max-height:calc(100dvh - 100px);padding:9px}
   .side-panel.right { bottom: 0 }
   
   /* Smaller header */
@@ -367,8 +418,8 @@ body.cinematic-active .kited-twin-stage{
   .zoom-btn { padding: 4px 6px; font-size: 9px; min-width: 30px }
   
   /* Ground view adjustments */
-  #ground-view { top: 40px; bottom: 40vh }
-  .ground-header { top: 40px; padding: 4px 10px }
+  #ground-view { top: 54px; bottom: 40vh }
+  .ground-header { top: 54px; padding: 4px 10px }
   .ground-hud { bottom: 40vh }
   .kited-twin-stage{position:absolute;top:46px;left:6px;width:min(300px,calc(100vw - 12px));
     max-height:32vh;overflow-y:auto;padding:6px}
@@ -389,7 +440,6 @@ body.cinematic-active .kited-twin-stage{
   
   /* Mission overlay responsive */
   .mission-grid { grid-template-columns: 1fr 1fr; gap: 8px }
-  #mission-overlay h1 { font-size: 22px }
   #mission-config { padding: 0 8px }
   #mission-config > div { grid-template-columns: 1fr !important }
   
@@ -397,21 +447,33 @@ body.cinematic-active .kited-twin-stage{
   #landing-hud { bottom: 50px; width: 90% }
 }
 
+@media(max-width:1000px){
+  .mission-grid{grid-template-columns:repeat(2,1fr)}
+  .planet{width:62vw;left:54%}
+  body.demo-mode .side-panel{display:none}
+  body.demo-mode #demo-console{left:10px;right:10px}
+}
+@media(max-width:720px){
+  .mast{height:60px;letter-spacing:1px;font-size:11px}
+  .mast button{padding:0 9px;letter-spacing:0}
+  .mission-launch{padding:36px 0 24px}
+  .planet{width:390px;left:46%;top:4%}
+  .orbit-art{opacity:.8;mask-image:linear-gradient(#000 26%,transparent 73%)}
+  .orbit-art svg{display:none}
+  .mission-launch p{max-width:100%;font-size:15px;text-shadow:0 1px 4px black}
+  #mission-overlay h1{font-size:clamp(32px,9vw,54px);text-shadow:0 2px 16px #000}
+  .launch-actions{flex-wrap:wrap;gap:6px}
+  .launch-actions button{padding:0 12px;font-size:13px}
+  .quick-start-btn span{margin-left:4px}
+  .mission-index{align-items:start;flex-direction:column}
+  .filters{flex-wrap:wrap}
+  .filters button{min-height:42px;padding:0 9px}
+  #mission-config>div:nth-child(2){grid-template-columns:minmax(0,1fr)!important}
+}
 @media (max-width: 480px) {
-  #mission-overlay{padding:12px 12px 28px;align-items:stretch}
-  #mission-overlay h1{font-size:23px;letter-spacing:2px;line-height:1.15;text-align:center}
-  #mission-overlay .subtitle{font-size:11px;margin-bottom:4px}
-  .mission-launch{margin:8px auto 10px;padding:12px}
-  .mission-launch p{font-size:11px}
-  .quick-start-btn{font-size:13px;min-height:48px}
-  .advanced-missions>summary{padding:8px}
   .mission-grid { grid-template-columns: 1fr }
   .mission-card{padding:15px 12px}
-  #top-nav{display:none!important}
   .hdr{top:0;padding:6px 8px;gap:4px;overflow-x:auto;white-space:nowrap}
-  .hdr h1,.hdr .zoom-bar{display:none}
-  body.demo-mode .side-panel{display:none}
-  #demo-console{top:48px;left:6px;right:6px;max-height:calc(100vh - 150px);padding:9px}
   .demo-console-head{display:block}
   .demo-badge{display:inline-block;margin-top:5px}
   .telemetry-grid{grid-template-columns:1fr}
@@ -420,7 +482,7 @@ body.cinematic-active .kited-twin-stage{
   #death-overlay{justify-content:flex-start;padding:16px 10px}
   #death-overlay h1{font-size:24px;margin-top:4px}
   #death-overlay .stats-row{gap:10px;flex-wrap:wrap;justify-content:center;margin-bottom:14px}
-  .side-panel.right { height: 35vh }
+  .side-panel.right,.side-panel.left { height: 35vh }
   #ground-view { bottom: 35vh }
   .kited-twin-stage{max-height:27vh;font-size:9px}
 }
@@ -450,19 +512,48 @@ body.cinematic-active .kited-twin-stage{
 
 <!-- ══ MISSION SELECTOR (Oregon Trail: Choose Your Party) ══ -->
 <div id="mission-overlay">
-  <h1>FIRST PRINCIPLES TO MARS</h1>
-  <div class="subtitle">An Oregon Trail for Mars. Pick your mission, configure your crew, and survive.</div>
   <section class="mission-launch" aria-labelledby="demo-objective">
-    <p id="demo-objective"><strong>Objective:</strong> keep a NASA-informed simplified colony alive, send one delayed repair command, then change one governor rule and compare the same scenario.</p>
-    <button type="button" class="quick-start-btn" id="quick-start-demo" onclick="startClassroomDemo(false)">
-      ▶ QUICK START: CLASSROOM DEMO
-    </button>
-    <div class="truth-note">Pinned scenario DEMO-JEZERO-17 · seed 424242 · static classroom event tape. Not live telemetry, flight certification, or a deployed blockchain.</div>
+    <div class="orbit-art" aria-hidden="true">
+      <div class="planet"></div>
+      <svg viewBox="0 0 800 440" fill="none" preserveAspectRatio="none">
+        <path d="M24 415 Q505 360 800 28" stroke="#fff" stroke-opacity=".45"/>
+        <path d="M24 405 Q505 350 800 18" stroke="#fff" stroke-opacity=".4" stroke-dasharray="1 8"/>
+        <circle cx="458" cy="294" r="5" fill="white"/><circle cx="458" cy="294" r="13" stroke="white"/>
+        <path d="M467 303l28 28h48" stroke="white"/>
+        <text x="550" y="335" fill="white" font-family="monospace" letter-spacing="2" font-size="13">MARS / IV</text>
+      </svg>
+    </div>
+    <div class="eyebrow">COLONY SURVIVAL SIMULATOR</div>
+    <h1>FIRST PRINCIPLES <br>TO <span>MARS</span></h1>
+    <p id="demo-objective">How long can your colony survive without Earth? In the guided demo, send one delayed repair command, then replay with a different AI rule.</p>
+    <div class="launch-actions">
+      <button type="button" class="quick-start-btn" id="quick-start-demo" onclick="startClassroomDemo(false)">Start guided demo <span aria-hidden="true">→</span></button>
+      <button type="button" onclick="document.querySelector('.mission-index').scrollIntoView();document.querySelector('.filters [aria-pressed=true]').focus({preventScroll:true})">Choose mission ↓</button>
+    </div>
+    <div class="truth-note">JEZERO / 17 · Fixed scenario · Simulated telemetry</div>
   </section>
+  <header class="mast">
+    <span><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="15"/>
+      <ellipse cx="20" cy="20" rx="22" ry="6" transform="rotate(-35 20 20)" fill="none" stroke="#090c10" stroke-width="4"/>
+      <path d="M3 31 37 8" stroke="#ff794f" stroke-width="2"/></svg>MARS BARN / OPUS</span>
+    <button type="button" id="cartridge-drop" aria-label="Load saved cartridge"
+      onclick="document.getElementById('cartridge-import-menu').click()"
+      ondragover="event.preventDefault();this.classList.add('dragover')"
+      ondragleave="this.classList.remove('dragover')"
+      ondrop="event.preventDefault();this.classList.remove('dragover');importCartridgeFile({target:{files:event.dataTransfer.files}})">↑ Load save</button>
+  </header>
 
   <!-- Phase 1: Pick mission -->
-  <details class="advanced-missions" id="advanced-missions" open>
-    <summary>Advanced mission configuration (8 missions)</summary>
+  <div class="mission-index">
+    <h2>Choose your mission</h2>
+    <div class="filters" role="group" aria-label="Difficulty">
+      <button aria-pressed="true" data-level="all">All 8</button>
+      <button aria-pressed="false" data-level="easy">Easy</button>
+      <button aria-pressed="false" data-level="medium">Medium</button>
+      <button aria-pressed="false" data-level="hard">Hard</button>
+      <button aria-pressed="false" data-level="extreme">Extreme</button>
+    </div>
+  </div>
   <div id="mission-pick" class="mission-grid">
     <button type="button" class="mission-card" onclick="configureMission('ares')" style="border-left:3px solid var(--green)">
       <span class="diff diff-medium">MEDIUM</span>
@@ -505,19 +596,6 @@ body.cinematic-active .kited-twin-stage{
       <div class="desc">2 bots on the Moon. 14-day night.</div>
     </button>
   </div>
-  </details>
-
-  <!-- Load Cartridge Drop Zone -->
-  <button type="button" class="load-cartridge-zone" id="cartridge-drop"
-    aria-label="Load saved cartridge" onclick="document.getElementById('cartridge-import-menu').click()"
-    ondragover="event.preventDefault();this.classList.add('dragover')"
-    ondragleave="this.classList.remove('dragover')"
-    ondrop="event.preventDefault();this.classList.remove('dragover');importCartridgeFile({target:{files:event.dataTransfer.files}})">
-    <div style="font-size:24px;margin-bottom:6px">💾</div>
-    <div style="color:var(--cyan);font-size:13px;font-weight:700;letter-spacing:1px">LOAD CARTRIDGE</div>
-    <div style="color:var(--dim);font-size:10px;margin-top:4px">Drop a .cartridge.json or click to browse</div>
-    <div style="color:var(--dim);font-size:10px;margin-top:2px">Resume exactly where you left off</div>
-  </button>
   <input type="file" id="cartridge-import-menu" aria-label="Choose cartridge file"
     accept=".json,.cartridge.json" onchange="importCartridgeFile(event)" style="display:none">
 
@@ -534,9 +612,9 @@ body.cinematic-active .kited-twin-stage{
   </div>
 
   <!-- Phase 2: Configure mission (RTS setup) -->
-  <div id="mission-config" style="display:none;max-width:700px;width:100%">
+  <div id="mission-config" hidden style="max-width:800px;width:100%">
     <div style="text-align:center;margin-bottom:20px">
-      <h2 id="cfg-title" style="font-size:22px;color:var(--cyan);letter-spacing:2px"></h2>
+      <h2 id="cfg-title" tabindex="-1" style="font-size:22px;color:var(--cyan);letter-spacing:2px"></h2>
       <div id="cfg-brief" style="color:var(--dim);font-size:12px;margin-top:4px"></div>
     </div>
 
@@ -611,8 +689,8 @@ body.cinematic-active .kited-twin-stage{
 
     <!-- Launch button -->
     <div style="text-align:center;margin-top:20px;display:flex;gap:12px;justify-content:center">
-      <button onclick="document.getElementById('mission-config').style.display='none';document.getElementById('mission-pick').style.display=''" style="padding:10px 24px;border-radius:8px;border:1px solid var(--border);background:rgba(255,255,255,0.05);color:var(--dim);cursor:pointer;font-size:13px;font-family:var(--font)">← Back</button>
-      <button onclick="launchConfigured()" style="padding:12px 40px;border-radius:8px;border:1px solid var(--cyan);background:rgba(88,166,255,0.2);color:var(--cyan);cursor:pointer;font-size:16px;font-family:var(--font);letter-spacing:2px;font-weight:700;transition:all 0.3s" onmouseenter="this.style.background='rgba(88,166,255,0.4)';this.style.transform='scale(1.05)'" onmouseleave="this.style.background='rgba(88,166,255,0.2)';this.style.transform='scale(1)'">▶ LAUNCH MISSION</button>
+      <button onclick="returnToMissions()" style="padding:10px 24px;border-radius:8px;border:1px solid var(--border);background:rgba(255,255,255,0.05);color:var(--dim);cursor:pointer;font-size:13px;font-family:var(--font)">← Back</button>
+      <button class="launch-flight" onclick="launchConfigured()">▶ LAUNCH MISSION</button>
     </div>
   </div>
 </div>
@@ -669,6 +747,8 @@ body.cinematic-active .kited-twin-stage{
 
 <!-- Header with zoom levels -->
 <div class="hdr game-hidden" id="game-hdr" inert>
+  <button id="panel-switch" class="zoom-btn" aria-controls="left-panel right-panel"
+    onclick="this.textContent=document.body.classList.toggle('show-reserves')?'Show crew':'Show supplies'">Show supplies</button>
   <h1 style="font-size:13px">FIRST PRINCIPLES TO MARS</h1>
   <div class="zoom-bar">
     <button class="zoom-btn active" onclick="setZoom('planet')" id="z-planet">🌍 PLANET</button>
@@ -761,7 +841,7 @@ body.cinematic-active .kited-twin-stage{
 <div id="globe-container"><div id="globeViz"></div></div>
 
 <!-- Warmap view (satellite tactical map between orbit and ground) -->
-<div id="warmap-view" style="position:fixed;top:60px;left:0;right:0;bottom:0;z-index:45;display:none;background:#0a0e14">
+<div id="warmap-view" style="z-index:45;display:none;background:#0a0e14">
   <div style="position:absolute;top:0;left:0;right:0;padding:8px 20px;background:var(--panel);border-bottom:1px solid var(--border);z-index:46;display:flex;align-items:center;justify-content:space-between">
     <h2 style="font-size:13px;color:var(--cyan);letter-spacing:1px">TACTICAL WARMAP — MARS SURFACE</h2>
     <div style="font-size:11px;color:var(--dim)">
@@ -812,7 +892,24 @@ body.cinematic-active .kited-twin-stage{
   <h3>Colony Status</h3>
   <div id="colony-info">Initializing...</div>
   <h3>Resources</h3>
+  <div id="reserve-limit"></div>
   <div id="resources"></div>
+  <section aria-label="Flight recorder">
+    <div class="recorder-head">
+      <label for="flow-resource">Net change / sol</label>
+      <select id="flow-resource" onchange="renderRecorder()">
+        <option value="power" data-unit="kWh">Power</option>
+        <option value="o2" data-unit="kg">Oxygen</option>
+        <option value="h2o" data-unit="L">Water</option>
+        <option value="food" data-unit="kcal">Food</option>
+      </select>
+    </div>
+    <svg id="flow-chart" viewBox="0 0 240 70" preserveAspectRatio="none" aria-hidden="true"></svg>
+    <input id="flow-sol" type="range" min="0" max="0" value="0" disabled aria-label="Inspect a recorded sol"
+      oninput="renderRecorder(Number(this.value))">
+    <button id="follow-sol" hidden onclick="renderRecorder(null)">Follow latest sol</button>
+    <output id="flow-reading" for="flow-sol flow-resource"></output>
+  </section>
   <h3>Systems</h3>
   <div id="systems"></div>
   <h3>Base Modules</h3>
@@ -1626,6 +1723,13 @@ function powerDemandPerSol(crew){
   const alive = (crew || []).filter(member => member.alive);
   const robots = alive.filter(isRobotCrewMember).length;
   return PWR_BASE + robots * (PWR_BASE / 4);
+}
+
+function reserveLimit(entries){
+  const shortest=Math.min(...entries.map(([,sols])=>sols));
+  const names=entries.filter(([,sols])=>sols===shortest).map(([name])=>name);
+  const fullSols=Math.max(0,Math.floor(shortest));
+  return `First to run out: ${names.join(' + ')} · ${fullSols} full sol${fullSols===1?'':'s'} without production`;
 }
 
 function runLispyOnState(){
@@ -7394,6 +7498,41 @@ function clearReflexVisuals(){
 // Output of frame N is input to frame N+1 — data sloshing.
 // THEN: inertia is computed, reflex arcs are generated, patrol executes between heartbeats.
 let echoHistory=[];
+let inspectedSol=null;
+
+function renderRecorder(sol=inspectedSol){
+  const resource=document.getElementById('flow-resource');
+  const slider=document.getElementById('flow-sol');
+  const chart=document.getElementById('flow-chart');
+  const reading=document.getElementById('flow-reading');
+  const frames=echoHistory.slice(-30).filter(e=>Number.isInteger(e?.frame)&&Number.isFinite(e.delta?.[resource.value]));
+  const latest=frames.at(-1);
+  const selected=frames.find(e=>e.frame===sol) || latest;
+  inspectedSol=selected===latest?null:selected.frame;
+  document.getElementById('follow-sol').hidden=inspectedSol===null;
+  slider.disabled=frames.length<2;
+  slider.min=frames[0]?.frame??0;
+  slider.max=latest?.frame??0;
+  slider.value=selected?.frame??0;
+  chart.innerHTML='<path d="M0 35H240" stroke="var(--border)"/>';
+  if(!selected){
+    reading.textContent='Recording begins after the first sol.';
+    return;
+  }
+  const changes=frames.map(e=>e.delta[resource.value]);
+  const scale=Math.max(.01,...changes.map(Math.abs));
+  const step=240/frames.length;
+  chart.innerHTML+=changes.map((value,i)=>{
+    const height=Math.max(1,Math.abs(value)/scale*31);
+    const color=value>0?'--green':value<0?'--rust':'--dim';
+    return `<rect x="${(i+.5)*step-Math.min(7,step*.4)}" y="${value>0?35-height:35}"
+      width="${Math.min(14,step*.8)}" height="${height}" fill="var(${color})" opacity="${frames[i]===selected?1:.55}"/>`;
+  }).join('');
+  const value=selected.delta[resource.value];
+  const event=selected.events?.[0]?.desc;
+  reading.textContent=`Sol ${selected.frame} · ${value>0?'+':''}${value.toFixed(2)} ${resource.selectedOptions[0].dataset.unit}`+
+    (event?` · ${event}`:'');
+}
 let lastEcho=null;
 
 function generatePostMortem(){
@@ -8138,13 +8277,15 @@ function updateAllUI(){
     ['H₂O',s.h2o,humanCount?humanCount*H2O_PP*60:Math.max(1,s.h2o),lifeSupportDays(s.h2o,H2O_PP,ac),deltas.h2o,'--blue'],
     ['Food',s.food,humanCount?humanCount*FOOD_PP*60:Math.max(1,s.food),lifeSupportDays(s.food,FOOD_PP,ac),deltas.food/1000,'--yellow'],
     ['Power',s.power,1000,s.power/powerDemandPerSol(ac),deltas.power,'--purple']];
+  document.getElementById('reserve-limit').textContent=reserveLimit(res.map(([name,,,sols])=>[name,sols]));
+  renderRecorder();
   document.getElementById('resources').innerHTML=res.map(([l,v,mx,d,delta,c])=>{
     const pct=Math.min(100,v/mx*100);
     const col=pct>50?'var(--green)':pct>20?'var(--yellow)':'var(--red)';
     const arrow=delta>0.5?'<span style="color:var(--green)">▲</span>':delta<-0.5?'<span style="color:var(--red)">▼</span>':'<span style="color:var(--dim)">●</span>';
     const deltaStr=Math.abs(delta)>0.1?`<span style="font-size:9px;color:${delta>0?'var(--green)':'var(--red)'}"> ${delta>0?'+':''}${delta.toFixed(1)}</span>`:'';
-    const days=Number.isFinite(d)?d.toFixed(0):'∞';
-    return`<div class="res-bar"><span class="res-label">${arrow} ${l}</span><div class="res-track"><div class="res-fill" style="width:${pct}%;background:${col}"></div></div><span class="res-val">${days}d${deltaStr}</span></div>`;
+    const days=Number.isFinite(d)?`${Math.max(0,Math.floor(d))} sol`:'N/A';
+    return`<div class="res-bar"><span class="res-label">${arrow} ${l}</span><div class="res-track"><div class="res-fill" style="width:${pct}%;background:${col}"></div></div><span class="res-val">${days}${deltaStr}</span></div>`;
   }).join('');
 
   // Systems — with degradation warning
@@ -8727,6 +8868,9 @@ let resultReturnFocus=null;
 let resultBackgroundState=null;
 
 function setGameUiVisible(visible){
+  if(!visible)inspectedSol=null;
+  if(visible)globe?.resumeAnimation?.();
+  else globe?.pauseAnimation?.();
   GAME_UI_IDS.forEach(id=>{
     const element=document.getElementById(id);
     if(!element)return;
@@ -9312,14 +9456,40 @@ const GOV_DESCS = {engineer:'Systems optimizer',scientist:'Evidence-based',survi
 const HUMAN_NAMES = ['Chen W.','Rodriguez M.','Okafor A.','Johansson K.','Kim J.','Volkov D.','Tanaka S.','Abadi N.'];
 const HUMAN_ROLES = ['CMDR','ENGR','SCI','MED','ENGR','ENGR','SCI','MED'];
 
+const flightCards = [...document.querySelectorAll('.mission-card')];
+const difficultyButtons = [...document.querySelectorAll('.filters button')];
+flightCards.forEach((card,index)=>card.dataset.flight=`FLT / 0${index+1}`);
+function filterMissions(level){
+  if(!difficultyButtons.some(button=>button.dataset.level===level))return;
+  difficultyButtons.forEach(button=>button.setAttribute('aria-pressed',button.dataset.level===level));
+  flightCards.forEach(card=>{
+    card.hidden=level!=='all'&&!card.querySelector('.diff').classList.contains('diff-'+level);
+  });
+}
+difficultyButtons.forEach(button=>button.addEventListener('click',()=>{
+  filterMissions(button.dataset.level);
+  history.replaceState(null,'','#difficulty='+button.dataset.level);
+}));
+filterMissions(new URLSearchParams(location.hash.slice(1)).get('difficulty'));
+
+let selectedFlight;
+function returnToMissions(){
+  document.getElementById('mission-config').hidden=true;
+  document.getElementById('mission-pick').style.display='';
+  selectedFlight?.focus();
+}
+
 function configureMission(key){
-  pendingConfig = key;
   const m = MISSIONS[key];
   if(!m) return;
+  pendingConfig = key;
+  selectedFlight = document.activeElement.closest('.mission-card');
 
   document.getElementById('mission-pick').style.display = 'none';
-  document.getElementById('mission-config').style.display = 'block';
+  document.getElementById('mission-config').hidden=false;
   document.getElementById('cfg-title').textContent = m.name.toUpperCase();
+  document.getElementById('cfg-title').focus({preventScroll:true});
+  document.getElementById('mission-overlay').scrollTop=0;
   document.getElementById('cfg-brief').textContent = m.brief;
 
   // Set sliders to mission defaults
@@ -9406,18 +9576,17 @@ function updateConfig(){
   const consumption = mouthsToFeed===0?'zero (robots only)':mouthsToFeed<=2?'low':mouthsToFeed<=4?'normal':'high';
   document.getElementById('cfg-consumption').textContent=consumption;
 
-  // Survival estimate
-  const n=Math.max(1,mouthsToFeed);
-  const o2d=mouthsToFeed>0?(o2/(0.84*n)).toFixed(0):'∞';
-  const h2od=mouthsToFeed>0?(h2o/(2.5*n)).toFixed(0):'∞';
-  const fd=mouthsToFeed>0?((food*1000)/(2500*n)).toFixed(0):'∞';
-  const pd=(pwr/(PWR_BASE+r*(PWR_BASE/4))).toFixed(0);
-  document.getElementById('cfg-survival-est').innerHTML=
-    `<div style="color:var(--cyan);font-size:10px;letter-spacing:0.5px;margin-bottom:4px">SURVIVAL ESTIMATE (no production)</div>
-     O₂: <span style="color:${parseInt(o2d)<10?'var(--red)':'var(--green)'}">${o2d} sols</span> · 
-     H₂O: <span style="color:${parseInt(h2od)<10?'var(--red)':'var(--green)'}">${h2od} sols</span> · 
-     Food: <span style="color:${parseInt(fd)<10?'var(--red)':'var(--green)'}">${fd} sols</span> · 
-     Power: <span style="color:${parseInt(pd)<10?'var(--red)':'var(--green)'}">${pd} sols</span>`;
+  const reserves=[
+    ['O₂',h?o2/(O2_PP*h):Infinity],
+    ['H₂O',h?h2o/(H2O_PP*h):Infinity],
+    ['Food',h?food*1000/(FOOD_PP*h):Infinity],
+    ['Power',pwr/(PWR_BASE+r*(PWR_BASE/4))]
+  ];
+  document.querySelector('.launch-flight').disabled=h+r===0;
+  document.getElementById('cfg-survival-est').innerHTML=h+r===0
+    ? '<strong id="cfg-limit">Add a human or robot to launch.</strong>'
+    : `<strong id="cfg-limit">${reserveLimit(reserves)}</strong>`+
+      reserves.map(([name,sols])=>`${name}: ${Number.isFinite(sols)?Math.floor(sols)+' sols':'not used'}`).join(' · ');
 }
 
 function launchConfigured(){
@@ -9546,6 +9715,7 @@ function launchMission(key, customConfig, launchOptions={}){
   }
 
   // Start cinematic landing sequence
+  globe?.resumeAnimation?.();
   const overlay = document.getElementById('mission-overlay');
   overlay.classList.add('fade-out');
   overlay.inert = true;
@@ -9753,7 +9923,7 @@ function restartGame(){
   // Show mission selector (pick screen, not config)
   setMissionOverlayVisible(true);
   document.getElementById('mission-pick').style.display = '';
-  document.getElementById('mission-config').style.display = 'none';
+  document.getElementById('mission-config').hidden=true;
 
   // Reset to planet view
   setZoom('planet');
@@ -9761,9 +9931,10 @@ function restartGame(){
   document.getElementById('quick-start-demo').focus();
 }
 
-// Init — show globe spinning behind mission selector, wait for player to choose
+// Keep the GPU idle behind the opaque launch screen.
 try{
   initGlobe();
+  globe?.pauseAnimation?.();
 }catch(error){
   globe=null;
   console.warn('[3D] Globe unavailable; mission controls remain operational.',error);

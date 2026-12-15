@@ -133,6 +133,47 @@ test.describe('Viewer', () => {
     expect(cards).toBe(8);
   });
 
+  test('mobile mission selection keeps difficulty, focus and a valid crew', async ({page}) => {
+    await useStaticDemoFallback(page);
+    await page.setViewportSize({width:390,height:844});
+    await page.goto('/viewer.html');
+    await page.getByRole('button',{name:'Hard',exact:true}).click();
+    await page.reload();
+    await expect(page.locator('.mission-card:visible')).toHaveCount(2);
+    const lunar = page.locator('.mission-card').filter({hasText:'Lunar Testbed'});
+    await lunar.click();
+    await expect(page.locator('#cfg-limit')).toContainText('First to run out: Power');
+    await expect(page.locator('#cfg-survival-est')).toContainText('Food: not used');
+    await page.locator('#cfg-robots').press('Home');
+    await expect(page.locator('.launch-flight')).toBeDisabled();
+    await page.locator('#cfg-humans').press('ArrowRight');
+    await expect(page.locator('.launch-flight')).toBeEnabled();
+    await page.getByRole('button',{name:'← Back'}).click();
+    await expect(lunar).toBeFocused();
+    await expect(page.locator('.mission-card:visible')).toHaveCount(2);
+  });
+
+  test('phone pilots can switch between live reserves and crew', async ({page}) => {
+    await useStaticDemoFallback(page);
+    await page.setViewportSize({width:390,height:844});
+    await launchKitedMission(page);
+    await page.getByRole('button',{name:'Show supplies'}).click();
+    await expect(page.locator('#reserve-limit')).toContainText('First to run out: Power');
+    await expect(page.locator('#right-panel')).toBeHidden();
+    await page.evaluate(()=>{stepSim();stepSim()});
+    await expect(page.locator('#flow-reading')).toContainText('Sol 2');
+    await page.locator('#flow-sol').press('Home');
+    await page.locator('#flow-resource').selectOption('o2');
+    await expect(page.locator('#flow-reading')).toContainText('Sol 1');
+    await expect(page.locator('#flow-reading')).toContainText('kg');
+    expect(await page.evaluate(()=>state.sol)).toBe(2);
+    await page.locator('#follow-sol').click();
+    await expect(page.locator('#flow-reading')).toContainText('Sol 2');
+    await page.getByRole('button',{name:'Show crew'}).click();
+    await expect(page.locator('#right-panel')).toBeVisible();
+    await expect(page.locator('#left-panel')).toBeHidden();
+  });
+
   test.describe('Classroom demo', () => {
     // Serial fallback runs avoid parallel browser/WebGL resource exhaustion in stress repeats.
     test.describe.configure({ mode: 'serial' });
